@@ -163,11 +163,18 @@ export async function searchAll(query: string): Promise<{
     pushList(rawVideos as unknown as typeof rawSongs, 14);
     pushList(rawSongs, 10);
   } else {
-    // Include lyric match at the very top if LRCLIB identified a song from lyrics
-    if (lyricSongs.length > 0) {
-      pushList(lyricSongs, 3);
+    // Keep YouTube Music's most popular official songs at the very top;
+    // only prepend LRCLIB lyric match if the query looks like lyrics (doesn't match top song title)
+    const qLower = q.toLowerCase();
+    const topSongTitle = (rawSongs[0]?.name || "").toLowerCase();
+    const topSongMatchesQuery =
+      topSongTitle &&
+      (topSongTitle.includes(qLower) || qLower.includes(topSongTitle));
+
+    if (lyricSongs.length > 0 && !topSongMatchesQuery) {
+      pushList(lyricSongs, 2);
     }
-    pushList(rawSongs, 14);
+    pushList(rawSongs, 15);
     pushList(rawVideos as unknown as typeof rawSongs, 8);
   }
 
@@ -407,8 +414,8 @@ const HOME_SHELF_DEFS = [
   {
     id: "top-hits",
     title: "Top Hits",
-    subtitle: "Most popular songs right now",
-    query: "Billboard Hot 100 official audio",
+    subtitle: "Global chart favorites",
+    query: "top pop hits 2025",
   },
   {
     id: "kpop",
@@ -442,9 +449,7 @@ export async function getHomeShelves(): Promise<MusicShelf[]> {
       try {
         const rawTracks = await searchTracks(def.query, 16);
         const tracks = rawTracks
-          .filter(
-            (t) => t.duration === 0 || (t.duration >= 60 && t.duration <= 420)
-          )
+          .filter((t) => t.duration === 0 || t.duration <= 600)
           .slice(0, 10);
         return {
           id: def.id,
