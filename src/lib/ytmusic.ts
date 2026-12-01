@@ -87,35 +87,6 @@ export async function searchTracks(query: string, limit = 18): Promise<Track[]> 
 const VIDEO_INTENT_RE =
   /\b(slowed|reverb|nightcore|sped\s*up|speed\s*up|remix|cover|live|lyrics?|instrumental|8d|bass\s*boosted|acoustic|mashup)\b/i;
 
-async function findLyricMatchQuery(query: string): Promise<string | null> {
-  const words = query.trim().split(/\s+/);
-  if (words.length < 3) return null;
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 1800);
-    const res = await fetch(
-      `https://lrclib.net/api/search?q=${encodeURIComponent(query)}`,
-      {
-        headers: { "User-Agent": "PotatoMusic/1.0" },
-        signal: controller.signal,
-      }
-    );
-    clearTimeout(timer);
-    if (!res.ok) return null;
-    const list = (await res.json()) as Array<{
-      trackName?: string;
-      artistName?: string;
-    }>;
-    const top = list?.[0];
-    if (top?.trackName && top?.artistName) {
-      return `${top.trackName} ${top.artistName}`;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
 export async function searchAll(query: string): Promise<{
   tracks: Track[];
   artists: ArtistSummary[];
@@ -125,23 +96,20 @@ export async function searchAll(query: string): Promise<{
   if (!q) return { tracks: [], artists: [], albums: [] };
   const ytm = await getYTMusic();
   const wantsVideo = VIDEO_INTENT_RE.test(q);
+  const words = q.split(/\s+/);
+  const shouldSearchLyrics =
+    !wantsVideo && words.length >= 3 && !/\blyrics?\b/i.test(q);
 
-  const [rawSongs, rawVideos, rawArtists, rawAlbums, lyricMatchQuery] =
+  const [rawSongs, rawLyricSongs, rawVideos, rawArtists, rawAlbums] =
     await Promise.all([
       ytm.searchSongs(q).catch(() => []),
+      shouldSearchLyrics
+        ? ytm.searchSongs(`${q} lyrics`).catch(() => [])
+        : Promise.resolve([]),
       ytm.searchVideos(q).catch(() => []),
       ytm.searchArtists(q).catch(() => []),
       ytm.searchAlbums(q).catch(() => []),
-      findLyricMatchQuery(q),
     ]);
-
-  let lyricSongs: typeof rawSongs = [];
-  if (
-    lyricMatchQuery &&
-    lyricMatchQuery.toLowerCase() !== q.toLowerCase()
-  ) {
-    lyricSongs = await ytm.searchSongs(lyricMatchQuery).catch(() => []);
-  }
 
   const seenTracks = new Set<string>();
   const tracks: Track[] = [];
@@ -163,16 +131,15 @@ export async function searchAll(query: string): Promise<{
     pushList(rawVideos as unknown as typeof rawSongs, 14);
     pushList(rawSongs, 10);
   } else {
-    // Keep YouTube Music's most popular official songs at the very top;
-    // only prepend LRCLIB lyric match if the query looks like lyrics (doesn't match top song title)
+    // If the user typed a lyric line (doesn't match the top song title), put YouTube's lyric match first
     const qLower = q.toLowerCase();
     const topSongTitle = (rawSongs[0]?.name || "").toLowerCase();
     const topSongMatchesQuery =
       topSongTitle &&
       (topSongTitle.includes(qLower) || qLower.includes(topSongTitle));
 
-    if (lyricSongs.length > 0 && !topSongMatchesQuery) {
-      pushList(lyricSongs, 2);
+    if (rawLyricSongs.length > 0 && !topSongMatchesQuery) {
+      pushList(rawLyricSongs, 3);
     }
     pushList(rawSongs, 15);
     pushList(rawVideos as unknown as typeof rawSongs, 8);
