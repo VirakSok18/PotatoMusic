@@ -96,27 +96,24 @@ export async function searchAll(query: string): Promise<{
   if (!q) return { tracks: [], artists: [], albums: [] };
   const ytm = await getYTMusic();
   const wantsVideo = VIDEO_INTENT_RE.test(q);
-  const words = q.split(/\s+/);
-  const shouldSearchLyrics =
-    !wantsVideo && words.length >= 3 && !/\blyrics?\b/i.test(q);
 
-  const [rawSongs, rawLyricSongs, rawVideos, rawArtists, rawAlbums] =
-    await Promise.all([
-      ytm.searchSongs(q).catch(() => []),
-      shouldSearchLyrics
-        ? ytm.searchSongs(`${q} lyrics`).catch(() => [])
-        : Promise.resolve([]),
-      ytm.searchVideos(q).catch(() => []),
-      ytm.searchArtists(q).catch(() => []),
-      ytm.searchAlbums(q).catch(() => []),
-    ]);
+  // Unified ytm.search(q) uses YouTube Music's real Top Result ranking (handles names, lyrics, AND slowed/remixes)
+  const [unified, rawSongs, rawArtists, rawAlbums] = await Promise.all([
+    ytm.search(q).catch(() => []),
+    ytm.searchSongs(q).catch(() => []),
+    ytm.searchArtists(q).catch(() => []),
+    ytm.searchAlbums(q).catch(() => []),
+  ]);
+
+  const unifiedSongs = unified.filter((item) => item.type === "SONG");
+  const unifiedVideos = unified.filter((item) => item.type === "VIDEO");
 
   const seenTracks = new Set<string>();
   const tracks: Track[] = [];
-  const pushList = (list: typeof rawSongs, maxToAdd = 24) => {
+  const pushList = (list: Array<Record<string, unknown>>, maxToAdd = 24) => {
     let added = 0;
     for (const s of list) {
-      const mapped = mapSong(s);
+      const mapped = mapSong(s as Parameters<typeof mapSong>[0]);
       if (!mapped || seenTracks.has(mapped.videoId)) continue;
       if (mapped.duration > 900) continue; // skip 15+ min full-album compilations
       seenTracks.add(mapped.videoId);
@@ -127,22 +124,19 @@ export async function searchAll(query: string): Promise<{
   };
 
   if (wantsVideo) {
-    // Prioritize YouTube video uploads for slowed/reverb/remix/cover/live queries
-    pushList(rawVideos as unknown as typeof rawSongs, 14);
-    pushList(rawSongs, 10);
+    // For slowed/reverb/remix/cover/live, keep YouTube's exact unified order (songs + videos)
+    pushList(
+      [...unifiedSongs, ...unifiedVideos] as unknown as Array<
+        Record<string, unknown>
+      >,
+      16
+    );
+    pushList(rawSongs as unknown as Array<Record<string, unknown>>, 8);
   } else {
-    // If the user typed a lyric line (doesn't match the top song title), put YouTube's lyric match first
-    const qLower = q.toLowerCase();
-    const topSongTitle = (rawSongs[0]?.name || "").toLowerCase();
-    const topSongMatchesQuery =
-      topSongTitle &&
-      (topSongTitle.includes(qLower) || qLower.includes(topSongTitle));
-
-    if (rawLyricSongs.length > 0 && !topSongMatchesQuery) {
-      pushList(rawLyricSongs, 3);
-    }
-    pushList(rawSongs, 15);
-    pushList(rawVideos as unknown as typeof rawSongs, 8);
+    // Put YouTube's unified Top Result songs first, then official songs, then unified videos
+    pushList(unifiedSongs as unknown as Array<Record<string, unknown>>, 10);
+    pushList(rawSongs as unknown as Array<Record<string, unknown>>, 10);
+    pushList(unifiedVideos as unknown as Array<Record<string, unknown>>, 4);
   }
 
   const artists: ArtistSummary[] = rawArtists
