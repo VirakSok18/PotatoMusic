@@ -425,6 +425,47 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
             }
           },
           onError: () => {
+            const cur =
+              indexRef.current >= 0 ? queueRef.current[indexRef.current] : null;
+            const failedId = loadedVideoIdRef.current;
+
+            // Try auto-fallback to an embeddable YouTube upload (once per track)
+            if (cur && failedId && failedId === cur.videoId) {
+              showToast("Finding playable version...");
+              fetch(
+                `/api/search?q=${encodeURIComponent(
+                  `${cur.title} ${cur.artist} lyrics`
+                )}`
+              )
+                .then((r) => (r.ok ? r.json() : null))
+                .then((data) => {
+                  const alt = (data?.tracks || []).find(
+                    (t: Track) => t.videoId && t.videoId !== failedId
+                  );
+                  if (alt && playerRef.current) {
+                    loadedVideoIdRef.current = alt.videoId;
+                    playerRef.current.loadVideoById(alt.videoId);
+                    return;
+                  }
+                  setIsBuffering(false);
+                  setIsPlaying(false);
+                  if (queueRef.current.length > 1) {
+                    showToast("Track unavailable, skipping...");
+                    setTimeout(() => nextTrack(), 800);
+                  } else {
+                    showToast("This track cannot be embedded");
+                  }
+                })
+                .catch(() => {
+                  setIsBuffering(false);
+                  setIsPlaying(false);
+                  if (queueRef.current.length > 1) {
+                    setTimeout(() => nextTrack(), 800);
+                  }
+                });
+              return;
+            }
+
             setIsBuffering(false);
             setIsPlaying(false);
             if (queueRef.current.length > 1) {

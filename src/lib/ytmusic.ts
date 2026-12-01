@@ -84,6 +84,38 @@ export async function searchTracks(query: string, limit = 18): Promise<Track[]> 
   return results;
 }
 
+const VIDEO_INTENT_RE =
+  /\b(slowed|reverb|nightcore|sped\s*up|speed\s*up|remix|cover|live|lyrics?|instrumental|8d|bass\s*boosted|acoustic|mashup)\b/i;
+
+async function findLyricMatchQuery(query: string): Promise<string | null> {
+  const words = query.trim().split(/\s+/);
+  if (words.length < 3) return null;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1800);
+    const res = await fetch(
+      `https://lrclib.net/api/search?q=${encodeURIComponent(query)}`,
+      {
+        headers: { "User-Agent": "PotatoMusic/1.0" },
+        signal: controller.signal,
+      }
+    );
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const list = (await res.json()) as Array<{
+      trackName?: string;
+      artistName?: string;
+    }>;
+    const top = list?.[0];
+    if (top?.trackName && top?.artistName) {
+      return `${top.trackName} ${top.artistName}`;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export async function searchAll(query: string): Promise<{
   tracks: Track[];
   artists: ArtistSummary[];
@@ -92,21 +124,51 @@ export async function searchAll(query: string): Promise<{
   const q = query.trim();
   if (!q) return { tracks: [], artists: [], albums: [] };
   const ytm = await getYTMusic();
+  const wantsVideo = VIDEO_INTENT_RE.test(q);
 
-  const [rawSongs, rawArtists, rawAlbums] = await Promise.all([
-    ytm.searchSongs(q).catch(() => []),
-    ytm.searchArtists(q).catch(() => []),
-    ytm.searchAlbums(q).catch(() => []),
-  ]);
+  const [rawSongs, rawVideos, rawArtists, rawAlbums, lyricMatchQuery] =
+    await Promise.all([
+      ytm.searchSongs(q).catch(() => []),
+      ytm.searchVideos(q).catch(() => []),
+      ytm.searchArtists(q).catch(() => []),
+      ytm.searchAlbums(q).catch(() => []),
+      findLyricMatchQuery(q),
+    ]);
+
+  let lyricSongs: typeof rawSongs = [];
+  if (
+    lyricMatchQuery &&
+    lyricMatchQuery.toLowerCase() !== q.toLowerCase()
+  ) {
+    lyricSongs = await ytm.searchSongs(lyricMatchQuery).catch(() => []);
+  }
 
   const seenTracks = new Set<string>();
   const tracks: Track[] = [];
-  for (const s of rawSongs) {
-    const mapped = mapSong(s);
-    if (!mapped || seenTracks.has(mapped.videoId)) continue;
-    seenTracks.add(mapped.videoId);
-    tracks.push(mapped);
-    if (tracks.length >= 20) break;
+  const pushList = (list: typeof rawSongs, maxToAdd = 24) => {
+    let added = 0;
+    for (const s of list) {
+      const mapped = mapSong(s);
+      if (!mapped || seenTracks.has(mapped.videoId)) continue;
+      if (mapped.duration > 900) continue; // skip 15+ min full-album compilations
+      seenTracks.add(mapped.videoId);
+      tracks.push(mapped);
+      added++;
+      if (added >= maxToAdd || tracks.length >= 24) break;
+    }
+  };
+
+  if (wantsVideo) {
+    // Prioritize YouTube video uploads for slowed/reverb/remix/cover/live queries
+    pushList(rawVideos as unknown as typeof rawSongs, 14);
+    pushList(rawSongs, 10);
+  } else {
+    // Include lyric match at the very top if LRCLIB identified a song from lyrics
+    if (lyricSongs.length > 0) {
+      pushList(lyricSongs, 3);
+    }
+    pushList(rawSongs, 14);
+    pushList(rawVideos as unknown as typeof rawSongs, 8);
   }
 
   const artists: ArtistSummary[] = rawArtists
@@ -345,8 +407,8 @@ const HOME_SHELF_DEFS = [
   {
     id: "top-hits",
     title: "Top Hits",
-    subtitle: "Global chart favorites",
-    query: "top pop hits 2025",
+    subtitle: "Most popular songs right now",
+    query: "Billboard Hot 100 official audio",
   },
   {
     id: "kpop",
@@ -380,7 +442,9 @@ export async function getHomeShelves(): Promise<MusicShelf[]> {
       try {
         const rawTracks = await searchTracks(def.query, 16);
         const tracks = rawTracks
-          .filter((t) => t.duration === 0 || t.duration <= 600)
+          .filter(
+            (t) => t.duration === 0 || (t.duration >= 60 && t.duration <= 420)
+          )
           .slice(0, 10);
         return {
           id: def.id,

@@ -13,6 +13,11 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Prevent browsers from flashing alt text while album covers load */
+img {
+  color: transparent;
+}
+
 /* Liquid Glass surface tokens (GPU-friendly: no nested blur on 40+ scrolling cards) */
 .glass-panel {
   background: linear-gradient(
