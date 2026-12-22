@@ -14,6 +14,7 @@ import {
   Play,
   Repeat,
   Repeat1,
+  Search,
   Shuffle,
   SkipBack,
   SkipForward,
@@ -326,6 +327,15 @@ export function MiniPlayer() {
           >
             <Home className="h-5 w-5" />
             <span>Home</span>
+          </Link>
+          <Link
+            href="/search"
+            className={`flex flex-col items-center gap-1 text-[11px] font-medium ${
+              pathname.startsWith("/search") ? "text-[#38bdf8]" : "text-[#8e8e8e]"
+            }`}
+          >
+            <Search className="h-5 w-5" />
+            <span>Search</span>
           </Link>
           <Link
             href="/explore"

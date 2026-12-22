@@ -65,10 +65,10 @@ function LeftNavRailInner() {
 
   return (
     <>
-      {/* Smooth dark gradient backdrop that glides over the content edge on hover */}
+      {/* Smooth dark gradient backdrop that glides over the content edge on hover (desktop only) */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none fixed inset-y-0 left-0 z-30 w-72 bg-gradient-to-r from-black/95 via-black/80 to-transparent transition-opacity duration-300 ${
+        className={`pointer-events-none fixed inset-y-0 left-0 z-30 hidden w-72 bg-gradient-to-r from-black/95 via-black/80 to-transparent transition-opacity duration-300 lg:block ${
           hovered ? "opacity-100" : "opacity-0"
         }`}
       />
@@ -76,7 +76,7 @@ function LeftNavRailInner() {
       <aside
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
-        className={`fixed bottom-0 left-0 top-0 z-40 flex flex-col justify-between py-6 transition-[width] duration-300 ease-out ${
+        className={`fixed bottom-0 left-0 top-0 z-40 hidden flex-col justify-between py-6 transition-[width] duration-300 ease-out lg:flex ${
           hovered ? "w-56" : "w-20"
         }`}
       >

@@ -31,7 +31,7 @@ export default function RootLayout({
           <div className="relative z-10 flex min-h-dvh flex-col">
             <LeftNavRail />
             <HomeLyricsPanel />
-            <main className="flex-1 pb-36 pl-20 pt-4 lg:pb-28 2xl:pr-72">
+            <main className="flex-1 pb-36 pt-4 lg:pb-28 lg:pl-20 2xl:pr-72">
               {children}
             </main>
             <MiniPlayer />
