@@ -15,6 +15,7 @@ import {
   getPlaylists,
   getRecentTracks,
   getSavedSession,
+  incrementPlayCount,
   saveLikedTracks,
   savePlayerPrefs,
   savePlaylists,
@@ -262,6 +263,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   );
 
   const recordRecent = useCallback((track: Track) => {
+    incrementPlayCount(track.videoId);
     setRecentTracks((prev) => {
       const next = [
         track,

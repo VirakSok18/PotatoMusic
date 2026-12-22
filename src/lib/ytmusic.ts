@@ -178,12 +178,39 @@ export async function getArtistDetail(
     const raw = await ytm.getArtist(artistId);
     if (!raw || !raw.name) return null;
 
-    const topSongs = (raw.topSongs || [])
+    const baseTopSongs = (raw.topSongs || [])
       .map((s) => mapSong(s))
       .filter((t): t is Track => Boolean(t));
 
+    // Enrich topSongs with real durations & albumIds + expand to at least 10 popular songs by this artist
+    let extraSongs: Track[] = [];
+    try {
+      const searchRaw = await ytm.searchSongs(raw.name);
+      const artistLower = raw.name.toLowerCase();
+      extraSongs = (searchRaw || [])
+        .map((s) => mapSong(s))
+        .filter(
+          (t): t is Track =>
+            Boolean(t) &&
+            (t.artistId === artistId ||
+              t.artist.toLowerCase().includes(artistLower))
+        );
+    } catch {
+      extraSongs = [];
+    }
+
+    const byVideoId = new Map<string, Track>();
+    const byTitle = new Map<string, Track>();
+    for (const s of extraSongs) {
+      byVideoId.set(s.videoId, s);
+      byTitle.set(s.title.toLowerCase().trim(), s);
+    }
+
+    const isValidAlbumId = (id?: string) =>
+      Boolean(id && !id.startsWith("UC") && id !== artistId);
+
     const albums: AlbumSummary[] = (raw.topAlbums || [])
-      .filter((a) => a.albumId && a.name)
+      .filter((a) => isValidAlbumId(a.albumId) && a.name)
       .map((a) => ({
         albumId: a.albumId,
         name: a.name,
@@ -193,7 +220,7 @@ export async function getArtistDetail(
       }));
 
     const singles: AlbumSummary[] = (raw.topSingles || [])
-      .filter((a) => a.albumId && a.name)
+      .filter((a) => isValidAlbumId(a.albumId) && a.name)
       .map((a) => ({
         albumId: a.albumId,
         name: a.name,
@@ -201,6 +228,39 @@ export async function getArtistDetail(
         year: a.year ?? null,
         artwork: pickHighResArtwork(a.thumbnails),
       }));
+
+    const albumIdByName = new Map<string, string>();
+    for (const a of [...albums, ...singles]) {
+      albumIdByName.set(a.name.toLowerCase().trim(), a.albumId);
+    }
+
+    const enrichedTop: Track[] = baseTopSongs.map((t) => {
+      const match =
+        byVideoId.get(t.videoId) || byTitle.get(t.title.toLowerCase().trim());
+      const resolvedAlbumId =
+        t.albumId ||
+        match?.albumId ||
+        (t.album ? albumIdByName.get(t.album.toLowerCase().trim()) : undefined);
+      return {
+        ...t,
+        duration: t.duration || match?.duration || 0,
+        albumId: resolvedAlbumId,
+      };
+    });
+
+    const seenIds = new Set(enrichedTop.map((t) => t.videoId));
+    for (const s of extraSongs) {
+      if (enrichedTop.length >= 10) break;
+      if (!seenIds.has(s.videoId)) {
+        seenIds.add(s.videoId);
+        const resolvedAlbumId =
+          s.albumId ||
+          (s.album ? albumIdByName.get(s.album.toLowerCase().trim()) : undefined);
+        enrichedTop.push({ ...s, albumId: resolvedAlbumId });
+      }
+    }
+
+    const topSongs = enrichedTop;
 
     const similarArtists: ArtistSummary[] = (raw.similarArtists || [])
       .filter((a) => a.artistId && a.name)

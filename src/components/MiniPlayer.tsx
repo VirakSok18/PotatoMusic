@@ -20,6 +20,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
+import { ArtistLink } from "@/components/ArtistLink";
 import { EqualizerBars } from "@/components/EqualizerBars";
 import { usePlayer } from "@/components/PlayerContext";
 import { WaveformSeekBar } from "@/components/WaveformSeekBar";
@@ -56,9 +57,9 @@ export function MiniPlayer() {
 
   return (
     <>
-      {/* Desktop: Full-width fixed Liquid Glass bottom player bar (properly bounded) */}
-      <footer className="glass-bar fixed inset-x-0 bottom-0 z-40 hidden h-20 lg:flex lg:items-center">
-        <div className="mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,1fr)_minmax(0,520px)_minmax(0,1fr)] items-center gap-4 px-6">
+      {/* Desktop: Floating bottom player bar */}
+      <footer className="glass-bar fixed bottom-4 left-24 right-6 z-40 mx-auto hidden h-20 max-w-4xl rounded-2xl shadow-[0_16px_48px_rgba(0,0,0,0.55)] lg:flex lg:items-center 2xl:right-72">
+        <div className="grid w-full grid-cols-[minmax(0,1fr)_minmax(0,440px)_minmax(0,1fr)] items-center gap-4 px-5">
         {/* Left: Current track + mini spinning vinyl */}
         <div className="flex min-w-0 items-center gap-3">
           {currentTrack ? (
@@ -111,16 +112,12 @@ export function MiniPlayer() {
                     <Heart className={`h-3.5 w-3.5 ${liked ? "fill-current" : ""}`} />
                   </button>
                 </div>
-                <Link
-                  href={
-                    currentTrack.artistId
-                      ? `/artist/${encodeURIComponent(currentTrack.artistId)}`
-                      : `/?q=${encodeURIComponent(currentTrack.artist)}`
-                  }
-                  className="block truncate text-xs text-[#a7a7a7] hover:text-[#38bdf8] hover:underline"
-                >
-                  {currentTrack.artist}
-                </Link>
+                <ArtistLink
+                  artist={currentTrack.artist}
+                  artistId={currentTrack.artistId}
+                  eagerPrefetch
+                  className="block max-w-full truncate text-xs text-[#a7a7a7] hover:text-[#38bdf8] hover:underline"
+                />
               </div>
             </>
           ) : (

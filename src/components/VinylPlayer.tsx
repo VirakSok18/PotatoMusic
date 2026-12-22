@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ArtistLink } from "@/components/ArtistLink";
 import {
   ChevronDown,
   Heart,
@@ -196,6 +197,41 @@ export function VinylPlayer() {
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#0a0a0c] text-[#f4f7fb]">
+      {/* Moving Aurora Background matching Home */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+        style={{
+          backgroundColor: "rgba(var(--accent-rgb), 0.025)",
+          transition: "background-color 600ms ease",
+        }}
+      >
+        <div
+          className="ambient-blob-1 absolute -top-[25vmax] left-[5vw] h-[65vmax] w-[65vmax] rounded-full will-change-transform"
+          style={{
+            background:
+              "radial-gradient(circle, rgba(var(--accent-rgb), 0.22) 0%, rgba(var(--accent-rgb), 0.08) 40%, transparent 72%)",
+            filter: "blur(70px)",
+          }}
+        />
+        <div
+          className="ambient-blob-2 absolute -right-[20vmax] top-[10vh] h-[60vmax] w-[60vmax] rounded-full will-change-transform"
+          style={{
+            background:
+              "radial-gradient(circle, rgba(var(--accent-rgb), 0.16) 0%, rgba(var(--accent-rgb), 0.06) 40%, transparent 72%)",
+            filter: "blur(80px)",
+          }}
+        />
+        <div
+          className="ambient-blob-3 absolute -bottom-[25vmax] -left-[15vmax] h-[58vmax] w-[58vmax] rounded-full will-change-transform"
+          style={{
+            background:
+              "radial-gradient(circle, rgba(var(--accent-rgb), 0.14) 0%, rgba(var(--accent-rgb), 0.05) 40%, transparent 72%)",
+            filter: "blur(75px)",
+          }}
+        />
+      </div>
+
       {/* Top bar */}
       <div className="relative z-20 grid grid-cols-[1fr_auto_1fr] items-center px-4 py-3 sm:px-8 sm:py-4">
         <div className="flex items-center">
@@ -262,7 +298,7 @@ export function VinylPlayer() {
             controls={false}
             frame={false}
             hint=""
-            background="radial-gradient(120% 90% at 50% 45%, #19191d, #0a0a0c 72%)"
+            background="transparent"
             color="#f4f7fb"
           />
 
@@ -466,171 +502,151 @@ export function VinylPlayer() {
         )}
       </div>
 
-      {/* Seamless Bottom Transport Dock (no divider line, balanced spacing) */}
-      <div className="relative z-20 px-5 pb-[max(2.75rem,env(safe-area-inset-bottom))] pt-1 sm:px-8 sm:pb-6">
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
-          {/* Mobile: Title + Artist + Like on top */}
-          <div className="flex items-center justify-between gap-3 sm:hidden">
-            <div className="min-w-0">
-              {currentTrack.albumId ? (
-                <Link
-                  href={`/album/${encodeURIComponent(currentTrack.albumId)}`}
-                  onClick={() => setIsExpanded(false)}
-                  className="block truncate text-base font-bold text-white hover:text-[#38bdf8]"
-                >
-                  {currentTrack.title}
-                </Link>
-              ) : (
-                <p className="truncate text-base font-bold text-white">
-                  {currentTrack.title}
-                </p>
-              )}
-              <Link
-                href={
-                  currentTrack.artistId
-                    ? `/artist/${encodeURIComponent(currentTrack.artistId)}`
-                    : `/?q=${encodeURIComponent(currentTrack.artist)}`
-                }
-                onClick={() => setIsExpanded(false)}
-                className="block truncate text-xs text-[#9aa6bc] hover:text-[#38bdf8]"
+      {/* Floating Bottom Transport Dock — transparent over aurora */}
+      <div className="relative z-20 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1 sm:px-6 sm:pb-4">
+        <div className="relative mx-auto w-full max-w-4xl px-5">
+
+          {/* Desktop: Exact 1-row MiniPlayer layout */}
+          <div className="relative z-10 hidden h-20 w-full grid-cols-[minmax(0,1fr)_minmax(0,440px)_minmax(0,1fr)] items-center gap-4 sm:grid">
+            {/* Left: Spinning mini vinyl + Track info + Heart */}
+            <div className="flex min-w-0 items-center gap-3">
+              <div
+                className="vinyl-spin-fast vinyl-grooves relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-white/15"
+                style={{
+                  animationPlayState: isPlaying ? "running" : "paused",
+                }}
               >
-                {currentTrack.artist}
-              </Link>
-            </div>
-            <button
-              type="button"
-              onClick={() => toggleLike(currentTrack)}
-              aria-label={liked ? "Unlike" : "Like"}
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-                liked ? "text-[#38bdf8]" : "text-[#9aa6bc] hover:text-white"
-              }`}
-            >
-              <Heart className={`h-5 w-5 ${liked ? "fill-current" : ""}`} />
-            </button>
-          </div>
-
-          {/* Waveform Seek Row */}
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            <span className="w-9 text-right text-[11px] tabular-nums text-[#9aa6bc] sm:w-10 sm:text-xs">
-              {formatTime(currentTime)}
-            </span>
-            <WaveformSeekBar
-              seed={currentTrack.videoId}
-              currentTime={currentTime}
-              duration={effectiveDuration}
-              onSeek={seekTo}
-              bars={44}
-              heightClass="h-6 sm:h-7"
-            />
-            <span className="w-9 text-[11px] tabular-nums text-[#9aa6bc] sm:w-10 sm:text-xs">
-              {formatTime(effectiveDuration)}
-            </span>
-          </div>
-
-          {/* Controls row (desktop includes track info on left & volume on right) */}
-          <div className="flex items-center justify-center sm:grid sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center sm:gap-3">
-            {/* Desktop Left: Track info */}
-            <div className="hidden min-w-0 items-center gap-2.5 sm:flex">
-              <div className="min-w-0">
-                {currentTrack.albumId ? (
-                  <Link
-                    href={`/album/${encodeURIComponent(currentTrack.albumId)}`}
-                    onClick={() => setIsExpanded(false)}
-                    className="block truncate text-sm font-semibold text-white hover:text-[#38bdf8]"
-                  >
-                    {currentTrack.title}
-                  </Link>
-                ) : (
-                  <p className="truncate text-sm font-semibold text-white">
-                    {currentTrack.title}
-                  </p>
+                {currentTrack.artwork && (
+                  <img
+                    src={currentTrack.artwork}
+                    alt={currentTrack.title}
+                    referrerPolicy="no-referrer"
+                    className="h-7 w-7 rounded-full object-cover"
+                  />
                 )}
-                <Link
-                  href={
-                    currentTrack.artistId
-                      ? `/artist/${encodeURIComponent(currentTrack.artistId)}`
-                      : `/?q=${encodeURIComponent(currentTrack.artist)}`
-                  }
-                  onClick={() => setIsExpanded(false)}
-                  className="block truncate text-xs text-[#9aa6bc] hover:text-[#38bdf8]"
-                >
-                  {currentTrack.artist}
-                </Link>
+                <div className="absolute h-1.5 w-1.5 rounded-full bg-black" />
               </div>
-              <button
-                type="button"
-                onClick={() => toggleLike(currentTrack)}
-                aria-label={liked ? "Unlike" : "Like"}
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                  liked ? "text-[#38bdf8]" : "text-[#9aa6bc] hover:text-white"
-                }`}
-              >
-                <Heart className={`h-4 w-4 ${liked ? "fill-current" : ""}`} />
-              </button>
+
+              <div className="min-w-0 text-left">
+                <div className="flex items-center gap-2">
+                  {currentTrack.albumId ? (
+                    <Link
+                      href={`/album/${encodeURIComponent(currentTrack.albumId)}`}
+                      onClick={() => setIsExpanded(false)}
+                      className="block truncate text-sm font-medium text-white hover:text-[#38bdf8] hover:underline"
+                    >
+                      {currentTrack.title}
+                    </Link>
+                  ) : (
+                    <p className="truncate text-sm font-medium text-white">
+                      {currentTrack.title}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => toggleLike(currentTrack)}
+                    aria-label={liked ? "Unlike" : "Like"}
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-colors ${
+                      liked ? "text-[#38bdf8]" : "text-[#a7a7a7] hover:text-white"
+                    }`}
+                  >
+                    <Heart
+                      className={`h-3.5 w-3.5 ${liked ? "fill-current" : ""}`}
+                    />
+                  </button>
+                </div>
+                <ArtistLink
+                  artist={currentTrack.artist}
+                  artistId={currentTrack.artistId}
+                  onNavigate={() => setIsExpanded(false)}
+                  className="block max-w-full truncate text-xs text-[#a7a7a7] hover:text-[#38bdf8] hover:underline"
+                />
+              </div>
             </div>
 
-            {/* Center: Transport */}
-            <div className="flex items-center justify-center gap-5 sm:gap-4">
-              <button
-                type="button"
-                onClick={toggleShuffle}
-                aria-label="Shuffle"
-                className={
-                  shuffle ? "text-[#38bdf8]" : "text-[#8f9bb0] hover:text-white"
-                }
-              >
-                <Shuffle className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={prevTrack}
-                aria-label="Previous"
-                className="flex h-9 w-9 items-center justify-center rounded-full text-white hover:bg-white/[0.08]"
-              >
-                <SkipBack className="h-5 w-5 fill-current" />
-              </button>
-              <button
-                type="button"
-                onClick={togglePlay}
-                aria-label={isPlaying ? "Pause" : "Play"}
-                className="flex h-12 w-12 items-center justify-center rounded-full bg-[#38bdf8] text-[#07131a] transition-transform hover:scale-105 active:scale-95"
-              >
-                {isBuffering ? (
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                ) : isPlaying ? (
-                  <Pause className="h-5 w-5 fill-current" />
-                ) : (
-                  <Play className="ml-0.5 h-5 w-5 fill-current" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={nextTrack}
-                aria-label="Next"
-                className="flex h-9 w-9 items-center justify-center rounded-full text-white hover:bg-white/[0.08]"
-              >
-                <SkipForward className="h-5 w-5 fill-current" />
-              </button>
-              <button
-                type="button"
-                onClick={cycleRepeat}
-                aria-label="Repeat"
-                className={
-                  repeat !== "off"
-                    ? "text-[#38bdf8]"
-                    : "text-[#8f9bb0] hover:text-white"
-                }
-              >
-                {repeat === "one" ? (
-                  <Repeat1 className="h-4 w-4" />
-                ) : (
-                  <Repeat className="h-4 w-4" />
-                )}
-              </button>
+            {/* Center: Controls stacked above compact waveform */}
+            <div className="flex flex-col items-center gap-1.5">
+              <div className="flex items-center justify-center gap-4">
+                <button
+                  type="button"
+                  onClick={toggleShuffle}
+                  aria-label="Shuffle"
+                  className={
+                    shuffle
+                      ? "text-[#38bdf8]"
+                      : "text-[#8f9bb0] hover:text-white"
+                  }
+                >
+                  <Shuffle className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={prevTrack}
+                  aria-label="Previous"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-white hover:bg-white/[0.08]"
+                >
+                  <SkipBack className="h-4 w-4 fill-current" />
+                </button>
+                <button
+                  type="button"
+                  onClick={togglePlay}
+                  aria-label={isPlaying ? "Pause" : "Play"}
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-black transition-transform hover:scale-105 active:scale-95"
+                >
+                  {isBuffering ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : isPlaying ? (
+                    <Pause className="h-4 w-4 fill-current" />
+                  ) : (
+                    <Play className="ml-0.5 h-4 w-4 fill-current" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={nextTrack}
+                  aria-label="Next"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-white hover:bg-white/[0.08]"
+                >
+                  <SkipForward className="h-4 w-4 fill-current" />
+                </button>
+                <button
+                  type="button"
+                  onClick={cycleRepeat}
+                  aria-label="Repeat"
+                  className={
+                    repeat !== "off"
+                      ? "text-[#38bdf8]"
+                      : "text-[#8f9bb0] hover:text-white"
+                  }
+                >
+                  {repeat === "one" ? (
+                    <Repeat1 className="h-4 w-4" />
+                  ) : (
+                    <Repeat className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+
+              <div className="flex w-full items-center gap-2">
+                <span className="w-8 text-right text-[11px] tabular-nums text-[#9aa6bc]">
+                  {formatTime(currentTime)}
+                </span>
+                <WaveformSeekBar
+                  seed={currentTrack.videoId}
+                  currentTime={currentTime}
+                  duration={effectiveDuration}
+                  onSeek={seekTo}
+                  bars={44}
+                  heightClass="h-4"
+                />
+                <span className="w-8 text-[11px] tabular-nums text-[#9aa6bc]">
+                  {formatTime(effectiveDuration)}
+                </span>
+              </div>
             </div>
 
-            {/* Right: Volume */}
-            <div className="hidden items-center justify-end gap-2 sm:flex">
+            {/* Right: Volume + Collapse button */}
+            <div className="flex items-center justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setVolume(volume > 0 ? 0 : 85)}
@@ -650,8 +666,113 @@ export function VinylPlayer() {
                 value={volume}
                 onChange={(e) => setVolume(Number(e.target.value))}
                 aria-label="Volume"
-                className="h-1 w-24 cursor-pointer appearance-none rounded-full bg-white/15 accent-[#38bdf8]"
+                className="h-1 w-24 cursor-pointer appearance-none rounded-full bg-white/15 accent-white"
               />
+              <button
+                type="button"
+                onClick={() => setIsExpanded(false)}
+                aria-label="Minimize player"
+                className="ml-1 flex h-8 w-8 items-center justify-center rounded-full text-[#a7a7a7] transition-colors hover:bg-white/[0.08] hover:text-white"
+              >
+                <ChevronDown className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Mobile: Compact stacked layout */}
+          <div className="relative z-10 flex flex-col gap-3 py-3 sm:hidden">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-white">
+                  {currentTrack.title}
+                </p>
+                <ArtistLink
+                  artist={currentTrack.artist}
+                  artistId={currentTrack.artistId}
+                  onNavigate={() => setIsExpanded(false)}
+                  className="block max-w-full truncate text-xs text-[#9aa6bc]"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => toggleLike(currentTrack)}
+                aria-label={liked ? "Unlike" : "Like"}
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                  liked ? "text-[#38bdf8]" : "text-[#9aa6bc] hover:text-white"
+                }`}
+              >
+                <Heart className={`h-5 w-5 ${liked ? "fill-current" : ""}`} />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="w-8 text-right text-[11px] tabular-nums text-[#9aa6bc]">
+                {formatTime(currentTime)}
+              </span>
+              <WaveformSeekBar
+                seed={currentTrack.videoId}
+                currentTime={currentTime}
+                duration={effectiveDuration}
+                onSeek={seekTo}
+                bars={36}
+                heightClass="h-5"
+              />
+              <span className="w-8 text-[11px] tabular-nums text-[#9aa6bc]">
+                {formatTime(effectiveDuration)}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-center gap-5">
+              <button
+                type="button"
+                onClick={toggleShuffle}
+                aria-label="Shuffle"
+                className={shuffle ? "text-[#38bdf8]" : "text-[#8f9bb0]"}
+              >
+                <Shuffle className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={prevTrack}
+                aria-label="Previous"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-white"
+              >
+                <SkipBack className="h-5 w-5 fill-current" />
+              </button>
+              <button
+                type="button"
+                onClick={togglePlay}
+                aria-label={isPlaying ? "Pause" : "Play"}
+                className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-black"
+              >
+                {isBuffering ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : isPlaying ? (
+                  <Pause className="h-5 w-5 fill-current" />
+                ) : (
+                  <Play className="ml-0.5 h-5 w-5 fill-current" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={nextTrack}
+                aria-label="Next"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-white"
+              >
+                <SkipForward className="h-5 w-5 fill-current" />
+              </button>
+              <button
+                type="button"
+                onClick={cycleRepeat}
+                aria-label="Repeat"
+                className={repeat !== "off" ? "text-[#38bdf8]" : "text-[#8f9bb0]"}
+              >
+                {repeat === "one" ? (
+                  <Repeat1 className="h-4 w-4" />
+                ) : (
+                  <Repeat className="h-4 w-4" />
+                )}
+              </button>
             </div>
           </div>
         </div>

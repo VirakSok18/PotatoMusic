@@ -1,11 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { Loader2, Play } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Disc3,
+  ListMusic,
+  Loader2,
+  Mic2,
+  Pause,
+  Play,
+  Shuffle,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { resolveArtistId } from "@/components/ArtistLink";
+import { EqualizerBars } from "@/components/EqualizerBars";
 import { usePlayer } from "@/components/PlayerContext";
 import { VinylCard } from "@/components/VinylCard";
+import { getPlayCounts, incrementPlayCount } from "@/lib/storage";
 import type {
   AlbumSummary,
   ArtistSummary,
@@ -22,10 +35,580 @@ const searchCache = new Map<
   { tracks: Track[]; artists: ArtistSummary[]; albums: AlbumSummary[] }
 >();
 
+function getHdArtwork(artwork?: string, videoId?: string): string {
+  const raw =
+    artwork ||
+    (videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : "");
+  return raw
+    .replace(/=w\d+-h\d+[^&]*/i, "=w600-h600-l90-rj")
+    .replace(/\/hqdefault\.jpg$/i, "/sddefault.jpg");
+}
+
 export function HomeClient({ initialShelves }: HomeClientProps) {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const query = searchParams.get("q") || "";
-  const { recentTracks, playAll, setIsExpanded } = usePlayer();
+  const {
+    recentTracks,
+    likedTracks,
+    playlists,
+    currentTrack,
+    isPlaying,
+    togglePlay,
+    playAll,
+  } = usePlayer();
+
+  const recentRowRef = useRef<HTMLDivElement | null>(null);
+  const mixesRowRef = useRef<HTMLDivElement | null>(null);
+  const madeForYouRowRef = useRef<HTMLDivElement | null>(null);
+  const [mixClicks, setMixClicks] = useState<Record<string, number>>(() =>
+    getPlayCounts()
+  );
+
+  type QuickCollection = {
+    id: string;
+    kind: "playlist" | "artist" | "album";
+    title: string;
+    subtitle: string;
+    artwork: string;
+    artistId?: string;
+    tracks: Track[];
+  };
+
+  // Top section = ONLY real user Saved Playlists, Most-Listened Artists, and Most-Listened Albums (no Liked Songs, no fake shelves)
+  const quickCollections = useMemo<QuickCollection[]>(() => {
+    const playCounts = getPlayCounts();
+    const items: Array<QuickCollection & { score: number }> = [];
+
+    // 1. User's Saved Custom Playlists
+    for (const pl of playlists) {
+      if (pl.tracks.length === 0) continue;
+      const plPlays = pl.tracks.reduce(
+        (sum, t) => sum + (playCounts[t.videoId] || 0),
+        0
+      );
+      items.push({
+        id: `mix:pl:${pl.id}`,
+        kind: "playlist",
+        title: pl.name,
+        subtitle: `${pl.tracks.length} ${pl.tracks.length === 1 ? "song" : "songs"}`,
+        artwork: getHdArtwork(pl.tracks[0].artwork, pl.tracks[0].videoId),
+        tracks: pl.tracks,
+        score: plPlays + (mixClicks[`mix:pl:${pl.id}`] || 0) * 4 + 2,
+      });
+    }
+
+    // 2. Most-Listened Artists & Albums derived strictly from user's real listening history
+    const artistGroups = new Map<
+      string,
+      { name: string; tracks: Track[]; score: number }
+    >();
+    const seenPerArtist = new Map<string, Set<string>>();
+
+    const albumGroups = new Map<
+      string,
+      { name: string; artist: string; tracks: Track[]; score: number }
+    >();
+    const seenPerAlbum = new Map<string, Set<string>>();
+
+    const likedIds = new Set(likedTracks.map((t) => t.videoId));
+
+    for (const track of [...recentTracks, ...likedTracks]) {
+      const plays = playCounts[track.videoId] || 1;
+      const likeBoost = likedIds.has(track.videoId) ? 2 : 0;
+
+      const artistName = (track.artist || "").trim();
+      if (artistName) {
+        const key = artistName.toLowerCase();
+        if (!artistGroups.has(key)) {
+          artistGroups.set(key, { name: artistName, tracks: [], score: 0 });
+          seenPerArtist.set(key, new Set());
+        }
+        const group = artistGroups.get(key)!;
+        const seen = seenPerArtist.get(key)!;
+        if (!seen.has(track.videoId)) {
+          seen.add(track.videoId);
+          group.tracks.push(track);
+          group.score += plays * 2 + likeBoost;
+        }
+      }
+
+      const albumName = (track.album || "").trim();
+      if (albumName && albumName.toLowerCase() !== track.title.toLowerCase()) {
+        const aKey = `${albumName.toLowerCase()}::${artistName.toLowerCase()}`;
+        if (!albumGroups.has(aKey)) {
+          albumGroups.set(aKey, {
+            name: albumName,
+            artist: artistName,
+            tracks: [],
+            score: 0,
+          });
+          seenPerAlbum.set(aKey, new Set());
+        }
+        const aGroup = albumGroups.get(aKey)!;
+        const aSeen = seenPerAlbum.get(aKey)!;
+        if (!aSeen.has(track.videoId)) {
+          aSeen.add(track.videoId);
+          aGroup.tracks.push(track);
+          aGroup.score += plays * 1.5 + likeBoost;
+        }
+      }
+    }
+
+    for (const [key, group] of artistGroups.entries()) {
+      const colId = `mix:artist:${key}`;
+      items.push({
+        id: colId,
+        kind: "artist",
+        title: group.name,
+        subtitle: `${group.tracks.length} ${group.tracks.length === 1 ? "track" : "tracks"}`,
+        artwork: getHdArtwork(group.tracks[0].artwork, group.tracks[0].videoId),
+        artistId: group.tracks.find((t) => t.artistId)?.artistId,
+        tracks: group.tracks,
+        score: group.score + (mixClicks[colId] || 0) * 4,
+      });
+    }
+
+    for (const [key, group] of albumGroups.entries()) {
+      const colId = `mix:album:${key}`;
+      items.push({
+        id: colId,
+        kind: "album",
+        title: group.name,
+        subtitle: group.artist || `${group.tracks.length} tracks`,
+        artwork: getHdArtwork(group.tracks[0].artwork, group.tracks[0].videoId),
+        tracks: group.tracks,
+        score: group.score + (mixClicks[colId] || 0) * 4,
+      });
+    }
+
+    return items.sort((a, b) => b.score - a.score).slice(0, 7);
+  }, [likedTracks, playlists, recentTracks, mixClicks]);
+
+  const heroCollection = quickCollections[0] || null;
+  const sideCollections = quickCollections.slice(1, 7);
+
+  // Personalized "Your Top Mixes" generated from user's top artists + listening history + discovery tracks
+  const MIX_PALETTES = [
+    "from-sky-500/35 via-indigo-950/80 to-[#0e0e13]",
+    "from-rose-500/35 via-fuchsia-950/80 to-[#0e0e13]",
+    "from-amber-500/35 via-orange-950/80 to-[#0e0e13]",
+    "from-emerald-500/35 via-teal-950/80 to-[#0e0e13]",
+    "from-violet-500/35 via-purple-950/80 to-[#0e0e13]",
+    "from-cyan-500/35 via-slate-900/80 to-[#0e0e13]",
+  ];
+
+  const DAILY_MIXES_KEY = "potatomusic_daily_mixes_v2";
+  const MADE_FOR_YOU_KEY = "potatomusic_made_for_you_v1";
+  const todayKey = new Date().toISOString().slice(0, 10);
+
+  const DAILY_ACCENTS = [
+    { bar: "bg-sky-400", text: "text-sky-300" },
+    { bar: "bg-rose-400", text: "text-rose-300" },
+    { bar: "bg-amber-400", text: "text-amber-300" },
+    { bar: "bg-emerald-400", text: "text-emerald-300" },
+    { bar: "bg-violet-400", text: "text-violet-300" },
+    { bar: "bg-cyan-400", text: "text-cyan-300" },
+    { bar: "bg-fuchsia-400", text: "text-fuchsia-300" },
+  ];
+
+  type DailyMixItem = {
+    id: string;
+    number: string;
+    title: string;
+    inspiredBy: string;
+    leftArt: string;
+    centerArt: string;
+    rightArt: string;
+    palette: string;
+    accentBar?: string;
+    accentText?: string;
+    badgeLabel?: string;
+    tracks: Track[];
+  };
+
+  const [topMixes, setTopMixes] = useState<DailyMixItem[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = window.localStorage.getItem(DAILY_MIXES_KEY);
+      if (raw) {
+        const cached = JSON.parse(raw) as {
+          date: string;
+          mixes: DailyMixItem[];
+        };
+        if (cached.date === todayKey && cached.mixes?.length > 0) {
+          return cached.mixes;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  });
+
+  const [madeForYouMixes, setMadeForYouMixes] = useState<DailyMixItem[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = window.localStorage.getItem(MADE_FOR_YOU_KEY);
+      if (raw) {
+        const cached = JSON.parse(raw) as {
+          date: string;
+          mixes: DailyMixItem[];
+        };
+        if (cached.date === todayKey && cached.mixes?.length > 0) {
+          return cached.mixes;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  });
+
+  // Freeze/cache "Your Top Mixes" once per day (YYYY-MM-DD) so clicking songs doesn't make them jump around
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(DAILY_MIXES_KEY);
+      if (raw) {
+        const cached = JSON.parse(raw) as {
+          date: string;
+          mixes: DailyMixItem[];
+        };
+        if (cached.date === todayKey && cached.mixes?.length > 0) {
+          setTopMixes(cached.mixes);
+          return;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+
+    const userPool = [...recentTracks, ...likedTracks];
+    if (userPool.length === 0) {
+      setTopMixes([]);
+      return;
+    }
+
+    const playCounts = getPlayCounts();
+    const discoveryPool = initialShelves.flatMap((s) => s.tracks);
+
+    const byArtist = new Map<
+      string,
+      { name: string; tracks: Track[]; score: number }
+    >();
+    for (const t of userPool) {
+      const name = (t.artist || "").trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      if (!byArtist.has(key)) {
+        byArtist.set(key, { name, tracks: [], score: 0 });
+      }
+      const entry = byArtist.get(key)!;
+      if (!entry.tracks.some((x) => x.videoId === t.videoId)) {
+        entry.tracks.push(t);
+        entry.score += playCounts[t.videoId] || 1;
+      }
+    }
+
+    const rankedArtists = Array.from(byArtist.values()).sort(
+      (a, b) => b.score - a.score
+    );
+
+    const generated: DailyMixItem[] = rankedArtists
+      .slice(0, 8)
+      .map((seedArtist, idx) => {
+        const companions = rankedArtists
+          .filter((a) => a.name.toLowerCase() !== seedArtist.name.toLowerCase())
+          .slice(
+            idx % Math.max(1, rankedArtists.length - 1),
+            (idx % Math.max(1, rankedArtists.length - 1)) + 2
+          );
+
+        const mixTracks: Track[] = [];
+        const seen = new Set<string>();
+        const pushUnique = (list: Track[], limit = 30) => {
+          for (const t of list) {
+            if (mixTracks.length >= limit) break;
+            if (!seen.has(t.videoId)) {
+              seen.add(t.videoId);
+              mixTracks.push(t);
+            }
+          }
+        };
+
+        pushUnique(seedArtist.tracks, 30);
+        companions.forEach((c) => pushUnique(c.tracks, 30));
+        // Blend in discovery tracks (wrap around so every mix gets ~25-30 songs)
+        if (discoveryPool.length > 0) {
+          const offset = (idx * 7) % discoveryPool.length;
+          const rotated = [
+            ...discoveryPool.slice(offset),
+            ...discoveryPool.slice(0, offset),
+          ];
+          pushUnique(rotated, 28);
+        }
+
+        const leftArt = companions[0]?.tracks[0]
+          ? getHdArtwork(
+              companions[0].tracks[0].artwork,
+              companions[0].tracks[0].videoId
+            )
+          : mixTracks[1]
+          ? getHdArtwork(mixTracks[1].artwork, mixTracks[1].videoId)
+          : getHdArtwork(
+              seedArtist.tracks[0].artwork,
+              seedArtist.tracks[0].videoId
+            );
+
+        const centerArt = getHdArtwork(
+          seedArtist.tracks[0].artwork,
+          seedArtist.tracks[0].videoId
+        );
+
+        const rightArt = companions[1]?.tracks[0]
+          ? getHdArtwork(
+              companions[1].tracks[0].artwork,
+              companions[1].tracks[0].videoId
+            )
+          : mixTracks[2]
+          ? getHdArtwork(mixTracks[2].artwork, mixTracks[2].videoId)
+          : centerArt;
+
+        const inspiredNames = [
+          seedArtist.name,
+          ...companions.map((c) => c.name),
+        ].slice(0, 3);
+
+        return {
+          id: `mix-${idx + 1}-${seedArtist.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+          number: String(idx + 1).padStart(2, "0"),
+          title: `${seedArtist.name} Mix`,
+          inspiredBy: `Inspired by ${inspiredNames.join(", ")} and more`,
+          leftArt,
+          centerArt,
+          rightArt,
+          palette: MIX_PALETTES[idx % MIX_PALETTES.length],
+          tracks: mixTracks,
+        };
+      });
+
+    // Add extra curated blend mixes so the carousel always has plenty of cards to scroll (< >)
+    const EXTRA_BLENDS = [
+      { title: "On Repeat Mix", subtitle: "Your most-played tracks & similar vibes" },
+      { title: "Discovery Mix", subtitle: "Fresh picks blended with your taste" },
+      { title: "Late Night Mix", subtitle: "Smooth rotation for after-hours listening" },
+      { title: "Upbeat Blend", subtitle: "High-energy mix from your library & charts" },
+    ];
+
+    for (let b = 0; b < EXTRA_BLENDS.length && generated.length < 10; b++) {
+      const idx = generated.length;
+      const blendTracks: Track[] = [];
+      const seen = new Set<string>();
+      const source =
+        b % 2 === 0
+          ? [...userPool, ...discoveryPool.slice(b * 6)]
+          : [...discoveryPool.slice(b * 5), ...userPool];
+      for (const t of source) {
+        if (blendTracks.length >= 28) break;
+        if (!seen.has(t.videoId)) {
+          seen.add(t.videoId);
+          blendTracks.push(t);
+        }
+      }
+      if (blendTracks.length < 3) continue;
+
+      const sampleArtists = Array.from(
+        new Set(blendTracks.map((t) => t.artist).filter(Boolean))
+      ).slice(0, 3);
+
+      generated.push({
+        id: `mix-${idx + 1}-${EXTRA_BLENDS[b].title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+        number: String(idx + 1).padStart(2, "0"),
+        title: EXTRA_BLENDS[b].title,
+        inspiredBy: `With ${sampleArtists.join(", ")} and more`,
+        leftArt: getHdArtwork(blendTracks[1].artwork, blendTracks[1].videoId),
+        centerArt: getHdArtwork(blendTracks[0].artwork, blendTracks[0].videoId),
+        rightArt: getHdArtwork(blendTracks[2].artwork, blendTracks[2].videoId),
+        palette: MIX_PALETTES[idx % MIX_PALETTES.length],
+        tracks: blendTracks,
+      });
+    }
+
+    setTopMixes(generated);
+    try {
+      window.localStorage.setItem(
+        DAILY_MIXES_KEY,
+        JSON.stringify({ date: todayKey, mixes: generated })
+      );
+    } catch {
+      // ignore quota errors
+    }
+  }, [todayKey, recentTracks.length, likedTracks.length, initialShelves]);
+
+  // Freeze/cache "Made For You" (Daily Mix 01–06 + Discover Weekly) once per day
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(MADE_FOR_YOU_KEY);
+      if (raw) {
+        const cached = JSON.parse(raw) as {
+          date: string;
+          mixes: DailyMixItem[];
+        };
+        if (cached.date === todayKey && cached.mixes?.length > 0) {
+          setMadeForYouMixes(cached.mixes);
+          return;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+
+    const userPool = [...recentTracks, ...likedTracks];
+    const discoveryPool = initialShelves.flatMap((s) => s.tracks);
+    if (userPool.length === 0 && discoveryPool.length === 0) {
+      setMadeForYouMixes([]);
+      return;
+    }
+
+    const combinedPool = [...userPool, ...discoveryPool];
+    const dailyList: DailyMixItem[] = [];
+
+    // Build Daily Mix 01 through Daily Mix 06
+    for (let i = 0; i < 6; i++) {
+      const mixTracks: Track[] = [];
+      const seen = new Set<string>();
+      const offset = (i * 5) % Math.max(1, combinedPool.length);
+      const rotated = [
+        ...combinedPool.slice(offset),
+        ...combinedPool.slice(0, offset),
+      ];
+
+      for (const t of rotated) {
+        if (mixTracks.length >= 30) break;
+        if (!seen.has(t.videoId)) {
+          seen.add(t.videoId);
+          mixTracks.push(t);
+        }
+      }
+      if (mixTracks.length < 3) continue;
+
+      const artists = Array.from(
+        new Set(mixTracks.map((t) => t.artist).filter(Boolean))
+      ).slice(0, 3);
+      const accent = DAILY_ACCENTS[i % DAILY_ACCENTS.length];
+      const num = String(i + 1).padStart(2, "0");
+
+      dailyList.push({
+        id: `daily-mix-${i + 1}`,
+        number: num,
+        title: `Daily Mix ${i + 1}`,
+        badgeLabel: "Daily Mix",
+        inspiredBy: `${artists.join(", ")} and more`,
+        leftArt: getHdArtwork(mixTracks[1].artwork, mixTracks[1].videoId),
+        centerArt: getHdArtwork(mixTracks[0].artwork, mixTracks[0].videoId),
+        rightArt: getHdArtwork(mixTracks[2].artwork, mixTracks[2].videoId),
+        palette: MIX_PALETTES[i % MIX_PALETTES.length],
+        accentBar: accent.bar,
+        accentText: accent.text,
+        tracks: mixTracks,
+      });
+    }
+
+    // Add Discover Weekly (tracks not in user's recent history)
+    const recentIds = new Set(recentTracks.map((t) => t.videoId));
+    const freshTracks = discoveryPool
+      .filter((t) => !recentIds.has(t.videoId))
+      .slice(0, 30);
+    if (freshTracks.length >= 3) {
+      const accent = DAILY_ACCENTS[6];
+      dailyList.push({
+        id: "discover-weekly",
+        number: "DW",
+        title: "Discover Weekly",
+        badgeLabel: "Fresh Picks",
+        inspiredBy: "New music picked for your taste every week",
+        leftArt: getHdArtwork(freshTracks[1].artwork, freshTracks[1].videoId),
+        centerArt: getHdArtwork(freshTracks[0].artwork, freshTracks[0].videoId),
+        rightArt: getHdArtwork(freshTracks[2].artwork, freshTracks[2].videoId),
+        palette: MIX_PALETTES[4],
+        accentBar: accent.bar,
+        accentText: accent.text,
+        tracks: freshTracks,
+      });
+    }
+
+    setMadeForYouMixes(dailyList);
+    try {
+      window.localStorage.setItem(
+        MADE_FOR_YOU_KEY,
+        JSON.stringify({ date: todayKey, mixes: dailyList })
+      );
+    } catch {
+      // ignore quota errors
+    }
+  }, [todayKey, recentTracks.length, likedTracks.length, initialShelves]);
+
+  function warmCollectionArtist(col: QuickCollection) {
+    if (col.kind !== "artist") return;
+    if (col.artistId) {
+      router.prefetch(`/artist/${encodeURIComponent(col.artistId)}`);
+      return;
+    }
+    resolveArtistId(col.title).then((id) => {
+      if (id) router.prefetch(`/artist/${encodeURIComponent(id)}`);
+    });
+  }
+
+  async function handleCollectionCardClick(col: QuickCollection) {
+    if (col.kind === "artist") {
+      if (col.artistId) {
+        router.push(`/artist/${encodeURIComponent(col.artistId)}`);
+        return;
+      }
+      const resolved = await resolveArtistId(col.title);
+      if (resolved) {
+        router.push(`/artist/${encodeURIComponent(resolved)}`);
+        return;
+      }
+      router.push(`/search?q=${encodeURIComponent(col.title)}`);
+      return;
+    }
+    handleCollectionPlay(col);
+  }
+
+  function handleCollectionPlay(col: QuickCollection) {
+    if (col.tracks.length === 0) return;
+    const isPlayingThis =
+      currentTrack && col.tracks.some((t) => t.videoId === currentTrack.videoId);
+    if (isPlayingThis) {
+      togglePlay();
+      return;
+    }
+    const updated = incrementPlayCount(col.id);
+    setMixClicks(updated);
+    playAll(col.tracks, false);
+  }
+
+  function scrollRow(
+    ref: React.RefObject<HTMLDivElement | null>,
+    direction: "left" | "right"
+  ) {
+    const el = ref.current;
+    if (!el) return;
+    const amount = Math.max(el.clientWidth * 0.75, 320);
+    el.scrollBy({
+      left: direction === "right" ? amount : -amount,
+      behavior: "smooth",
+    });
+  }
+
+  function handleQuickPlay(track: Track) {
+    if (currentTrack?.videoId === track.videoId) {
+      togglePlay();
+    } else {
+      playTrack(track, quickPickPool);
+    }
+  }
 
   const initialKey = query.trim().toLowerCase();
   const initialCached = initialKey ? searchCache.get(initialKey) : undefined;
@@ -66,7 +649,6 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
       return;
     }
 
-    // Set searching immediately so "No results found" never flashes while typing
     setSearching(true);
     const controller = new AbortController();
     const timer = setTimeout(() => {
@@ -105,7 +687,7 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
   }, [query]);
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 pb-10 pt-6 sm:px-8">
+    <div className="w-full px-5 pb-16 pt-3 sm:px-8">
       {/* Search Results */}
       {query.trim() ? (
         <section className="space-y-8">
@@ -119,7 +701,7 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
                   className={`h-8 rounded-full px-3.5 text-xs font-semibold capitalize transition-colors ${
                     searchTab === t
                       ? "bg-[#38bdf8] text-[#07131a]"
-                      : "glass-pill text-[#d5dfee] hover:bg-white/[0.12]"
+                      : "bg-white/[0.06] text-[#d5dfee] hover:bg-white/[0.12]"
                   }`}
                 >
                   {t}
@@ -132,22 +714,19 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
           </div>
 
           {searching ? (
-            <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {Array.from({ length: 10 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="glass-card animate-pulse rounded-2xl p-3.5"
-                >
-                  <div className="mb-3.5 aspect-[4/3] w-full rounded-xl bg-white/[0.08]" />
-                  <div className="h-4 w-3/4 rounded bg-white/[0.09]" />
-                  <div className="mt-2 h-3 w-1/2 rounded bg-white/[0.06]" />
+                <div key={i} className="animate-pulse">
+                  <div className="mb-3 aspect-square w-full rounded-lg bg-white/[0.06]" />
+                  <div className="h-3.5 w-3/4 rounded bg-white/[0.08]" />
+                  <div className="mt-2 h-3 w-1/2 rounded bg-white/[0.05]" />
                 </div>
               ))}
             </div>
           ) : searchResults.length === 0 &&
             artistResults.length === 0 &&
             albumResults.length === 0 ? (
-            <p className="glass-panel rounded-2xl p-10 text-center text-sm text-[#9aa6bc]">
+            <p className="py-12 text-center text-sm text-[#9aa6bc]">
               No results found for &ldquo;{query.trim()}&rdquo;.
             </p>
           ) : (
@@ -158,24 +737,24 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
                     <h2 className="mb-4 text-xl font-bold text-white">
                       Artists
                     </h2>
-                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+                    <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
                       {artistResults.map((artist) => (
                         <Link
                           key={artist.artistId}
                           href={`/artist/${encodeURIComponent(artist.artistId)}`}
-                          className="glass-card flex flex-col items-center rounded-2xl p-4 text-center"
+                          className="group flex flex-col items-center text-center"
                         >
-                          <div className="mb-3 aspect-square w-24 overflow-hidden rounded-full bg-white/[0.06]">
+                          <div className="mb-3 aspect-square w-full overflow-hidden rounded-full bg-white/[0.05]">
                             {artist.artwork && (
                               <img
-                                src={artist.artwork}
+                                src={getHdArtwork(artist.artwork)}
                                 alt={artist.name}
                                 referrerPolicy="no-referrer"
-                                className="h-full w-full object-cover"
+                                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                               />
                             )}
                           </div>
-                          <p className="w-full truncate text-sm font-semibold text-white">
+                          <p className="w-full truncate text-sm font-semibold text-white group-hover:text-[#38bdf8]">
                             {artist.name}
                           </p>
                           <span className="mt-0.5 text-[11px] text-[#9aa6bc]">
@@ -191,7 +770,7 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
                 searchResults.length > 0 && (
                   <div>
                     <h2 className="mb-4 text-xl font-bold text-white">Songs</h2>
-                    <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                    <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                       {searchResults.map((track) => (
                         <VinylCard
                           key={track.videoId}
@@ -209,24 +788,24 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
                     <h2 className="mb-4 text-xl font-bold text-white">
                       Albums
                     </h2>
-                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                    <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                       {albumResults.map((alb) => (
                         <Link
                           key={alb.albumId}
                           href={`/album/${encodeURIComponent(alb.albumId)}`}
-                          className="glass-card flex flex-col rounded-2xl p-3"
+                          className="group flex flex-col"
                         >
-                          <div className="mb-3 aspect-square w-full overflow-hidden rounded-xl bg-white/[0.06]">
+                          <div className="mb-3 aspect-square w-full overflow-hidden rounded-lg bg-white/[0.05]">
                             {alb.artwork && (
                               <img
-                                src={alb.artwork}
+                                src={getHdArtwork(alb.artwork)}
                                 alt={alb.name}
                                 referrerPolicy="no-referrer"
-                                className="h-full w-full object-cover"
+                                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                               />
                             )}
                           </div>
-                          <p className="truncate text-sm font-semibold text-white">
+                          <p className="truncate text-sm font-semibold text-white group-hover:text-[#38bdf8]">
                             {alb.name}
                           </p>
                           <p className="mt-0.5 truncate text-xs text-[#9aa6bc]">
@@ -242,82 +821,492 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
           )}
         </section>
       ) : (
-        <>
-          {/* Jump Back In (shown when user has recently played tracks) */}
-          {recentTracks.length > 0 && (
-            <section className="mb-10">
+        <div className="space-y-12">
+          {/* Top Quick-Picks Bento: Saved Playlists & Curated Mixes */}
+          {heroCollection && (
+            <section>
               <div className="mb-4 flex items-end justify-between gap-3">
                 <div>
                   <h2 className="text-2xl font-bold tracking-tight text-white">
-                    Jump Back In
+                    Your Mixes &amp; Playlists
                   </h2>
                   <p className="mt-0.5 text-sm text-[#9aa6bc]">
-                    Recently played tracks
+                    Playlists &amp; collections you click most stay here
                   </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    playAll(recentTracks, false);
-                    setIsExpanded(true);
-                  }}
-                  className="glass-pill inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-white hover:bg-white/[0.12]"
+                  onClick={() => playAll(heroCollection.tracks, true)}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/[0.07] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-white/[0.14]"
                 >
-                  <Play className="h-3 w-3 fill-current text-[#38bdf8]" />
-                  <span>Play All</span>
+                  <Shuffle className="h-3 w-3 text-[#38bdf8]" />
+                  <span>Shuffle</span>
                 </button>
               </div>
-              <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                {recentTracks.slice(0, 5).map((track) => (
-                  <VinylCard
+
+              <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12">
+                {/* Left: Full-bleed Spotlight Playlist/Mix Card */}
+                {(() => {
+                  const isHeroCurrent = Boolean(
+                    currentTrack &&
+                      heroCollection.tracks.some(
+                        (t) => t.videoId === currentTrack.videoId
+                      )
+                  );
+                  return (
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onMouseEnter={() => warmCollectionArtist(heroCollection)}
+                      onClick={() => handleCollectionCardClick(heroCollection)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          handleCollectionCardClick(heroCollection);
+                        }
+                      }}
+                      className="group relative flex min-h-[180px] cursor-pointer flex-col justify-end overflow-hidden rounded-2xl bg-white/[0.05] p-5 text-left lg:col-span-4"
+                    >
+                      <img
+                        src={heroCollection.artwork}
+                        alt={heroCollection.title}
+                        referrerPolicy="no-referrer"
+                        className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/15" />
+
+                      <div className="relative z-10 flex items-end justify-between gap-3">
+                        <div className="min-w-0">
+                          <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.14em] text-white/65">
+                            {heroCollection.kind}
+                          </span>
+                          <p
+                            className={`truncate text-lg font-bold leading-tight ${
+                              isHeroCurrent ? "text-[#38bdf8]" : "text-white"
+                            }`}
+                          >
+                            {heroCollection.title}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleCollectionPlay(heroCollection);
+                          }}
+                          aria-label={`Play ${heroCollection.title}`}
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#38bdf8] text-[#07131a] shadow-lg transition-transform duration-200 hover:scale-110"
+                        >
+                          {isHeroCurrent && isPlaying ? (
+                            <Pause className="h-4 w-4 fill-current" />
+                          ) : (
+                            <Play className="ml-0.5 h-4 w-4 fill-current" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Right: 2x3 Compact Art-Fade Bento Tiles */}
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:col-span-8 lg:grid-cols-2 xl:grid-cols-3 xl:grid-rows-2">
+                  {sideCollections.map((col) => {
+                    const isCurrent = Boolean(
+                      currentTrack &&
+                        col.tracks.some((t) => t.videoId === currentTrack.videoId)
+                    );
+                    return (
+                      <div
+                        key={col.id}
+                        role="button"
+                        tabIndex={0}
+                        onMouseEnter={() => warmCollectionArtist(col)}
+                        onClick={() => handleCollectionCardClick(col)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            handleCollectionCardClick(col);
+                          }
+                        }}
+                        className={`group relative flex h-full min-h-[83px] cursor-pointer items-center overflow-hidden rounded-2xl pr-3 text-left transition-all duration-200 ${
+                          isCurrent
+                            ? "bg-white/[0.11]"
+                            : "bg-white/[0.045] hover:bg-white/[0.09]"
+                        }`}
+                      >
+                        {/* Sleek flush-left art-fade cover */}
+                        <div className="relative h-full w-24 shrink-0 overflow-hidden">
+                          <img
+                            src={col.artwork}
+                            alt={col.title}
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                          />
+                          <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[#141418] to-transparent" />
+                        </div>
+
+                        <div className="min-w-0 flex-1 pl-3 pr-1">
+                          <span className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-white/40">
+                            {col.kind}
+                          </span>
+                          <p
+                            className={`truncate text-sm font-semibold leading-snug ${
+                              isCurrent ? "text-[#38bdf8]" : "text-white"
+                            }`}
+                          >
+                            {col.title}
+                          </p>
+                        </div>
+
+                        {isCurrent ? (
+                          <EqualizerBars
+                            playing={isPlaying}
+                            className="shrink-0"
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleCollectionPlay(col);
+                            }}
+                            aria-label={`Play ${col.title}`}
+                            className="flex h-8 w-8 shrink-0 translate-x-1 items-center justify-center rounded-full bg-[#38bdf8] text-[#07131a] opacity-0 shadow-md transition-all duration-200 hover:scale-110 group-hover:translate-x-0 group-hover:opacity-100"
+                          >
+                            <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* Recently Played Horizontal Carousel */}
+          {recentTracks.length > 0 && (
+            <section>
+              <div className="mb-4 flex items-end justify-between gap-3">
+                <div>
+                  <h2 className="text-2xl font-bold tracking-tight text-white">
+                    Recently Played
+                  </h2>
+                  <p className="mt-0.5 text-sm text-[#9aa6bc]">
+                    Pick up right where you left off
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => scrollRow(recentRowRef, "left")}
+                    aria-label="Scroll recently played left"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-white/75 transition-colors hover:border-white/35 hover:bg-white/[0.12] hover:text-white"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollRow(recentRowRef, "right")}
+                    aria-label="Scroll recently played right"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-white/75 transition-colors hover:border-white/35 hover:bg-white/[0.12] hover:text-white"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div
+                ref={recentRowRef}
+                className="flex gap-5 overflow-x-auto scroll-smooth pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              >
+                {recentTracks.map((track) => (
+                  <div
                     key={track.videoId}
-                    track={track}
-                    queue={recentTracks}
-                  />
+                    className="w-[170px] shrink-0 sm:w-[190px] lg:w-[205px]"
+                  >
+                    <VinylCard track={track} queue={recentTracks} />
+                  </div>
                 ))}
               </div>
             </section>
           )}
 
-          {/* Full-width Vinyl Shelves */}
-          <div className="space-y-12">
-            {initialShelves.map((shelf) => (
-              <section key={shelf.id}>
-                <div className="mb-4 flex items-end justify-between gap-3">
-                  <div>
-                    <h2 className="text-2xl font-bold tracking-tight text-white">
-                      {shelf.title}
-                    </h2>
-                    <p className="mt-0.5 text-sm text-[#9aa6bc]">
-                      {shelf.subtitle}
-                    </p>
-                  </div>
+          {/* Your Top Mixes (Personalized 3-Cover Fanned Collage Mixes) */}
+          {topMixes.length > 0 && (
+            <section>
+              <div className="mb-4 flex items-end justify-between gap-3">
+                <div>
+                  <h2 className="text-2xl font-bold tracking-tight text-white">
+                    Your Top Mixes
+                  </h2>
+                  <p className="mt-0.5 text-sm text-[#9aa6bc]">
+                    Blended playlists inspired by your listening history
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      playAll(shelf.tracks, false);
-                      setIsExpanded(true);
-                    }}
-                    className="glass-pill inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-white hover:bg-white/[0.12]"
+                    onClick={() => scrollRow(mixesRowRef, "left")}
+                    aria-label="Scroll top mixes left"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-white/75 transition-colors hover:border-white/35 hover:bg-white/[0.12] hover:text-white"
                   >
-                    <Play className="h-3 w-3 fill-current text-[#38bdf8]" />
-                    <span>Play All</span>
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollRow(mixesRowRef, "right")}
+                    aria-label="Scroll top mixes right"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-white/75 transition-colors hover:border-white/35 hover:bg-white/[0.12] hover:text-white"
+                  >
+                    <ChevronRight className="h-4 w-4" />
                   </button>
                 </div>
-                  <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                    {shelf.tracks.slice(0, 10).map((track) => (
-                      <VinylCard
-                        key={track.videoId}
-                        track={track}
-                        queue={shelf.tracks}
-                      />
-                    ))}
+              </div>
+
+              <div
+                ref={mixesRowRef}
+                className="flex gap-5 overflow-x-auto scroll-smooth pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              >
+                {topMixes.map((mix) => (
+                  <div
+                    key={mix.id}
+                    role="button"
+                    tabIndex={0}
+                    onMouseEnter={() =>
+                      router.prefetch(`/mix/${encodeURIComponent(mix.id)}`)
+                    }
+                    onClick={() =>
+                      router.push(`/mix/${encodeURIComponent(mix.id)}`)
+                    }
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        router.push(`/mix/${encodeURIComponent(mix.id)}`);
+                      }
+                    }}
+                    className="group flex w-[200px] shrink-0 cursor-pointer flex-col text-left sm:w-[215px]"
+                  >
+                    {/* Unique Dark Gradient Fanned 3-Cover Collage Card */}
+                    <div
+                      className={`relative mb-3 flex aspect-square w-full flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br p-4 ${mix.palette}`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/70">
+                          Mix {mix.number}
+                        </span>
+                        <span className="text-[10px] font-medium text-white/45">
+                          {mix.tracks.length} songs
+                        </span>
+                      </div>
+
+                      {/* Fanned 3-cover collage */}
+                      <div className="relative mx-auto my-1 flex h-24 w-full items-center justify-center">
+                        <img
+                          src={mix.leftArt}
+                          alt=""
+                          aria-hidden="true"
+                          referrerPolicy="no-referrer"
+                          className="h-16 w-16 -translate-x-8 -rotate-12 rounded-xl object-cover object-top opacity-80 shadow-lg transition-transform duration-500 group-hover:-translate-x-9 group-hover:-rotate-[15deg]"
+                        />
+                        <img
+                          src={mix.centerArt}
+                          alt={mix.title}
+                          referrerPolicy="no-referrer"
+                          className="absolute z-10 h-22 w-22 rounded-xl object-cover object-top shadow-2xl ring-2 ring-white/20 transition-transform duration-500 group-hover:scale-105"
+                        />
+                        <img
+                          src={mix.rightArt}
+                          alt=""
+                          aria-hidden="true"
+                          referrerPolicy="no-referrer"
+                          className="h-16 w-16 translate-x-8 rotate-12 rounded-xl object-cover object-top opacity-80 shadow-lg transition-transform duration-500 group-hover:translate-x-9 group-hover:rotate-[15deg]"
+                        />
+                      </div>
+
+                      <div className="flex items-end justify-between gap-2">
+                        <p className="truncate text-base font-bold tracking-tight text-white">
+                          {mix.title}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            playAll(mix.tracks, true);
+                          }}
+                          aria-label={`Play ${mix.title}`}
+                          className="flex h-8 w-8 shrink-0 translate-y-1 items-center justify-center rounded-full bg-[#38bdf8] text-[#07131a] opacity-0 shadow-lg transition-all duration-200 hover:scale-110 group-hover:translate-y-0 group-hover:opacity-100"
+                        >
+                          <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Inspired-by caption below */}
+                    <p className="line-clamp-2 text-xs leading-relaxed text-white/50">
+                      {mix.inspiredBy}
+                    </p>
                   </div>
-                </section>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Made For You (Daily Mix 01–06 + Discover Weekly) */}
+          {madeForYouMixes.length > 0 && (
+            <section>
+              <div className="mb-4 flex items-end justify-between gap-3">
+                <div>
+                  <h2 className="text-2xl font-bold tracking-tight text-white">
+                    Made For You
+                  </h2>
+                  <p className="mt-0.5 text-sm text-[#9aa6bc]">
+                    Daily Mixes &amp; fresh picks tailored to your listening
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => scrollRow(madeForYouRowRef, "left")}
+                    aria-label="Scroll Made For You left"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-white/75 transition-colors hover:border-white/35 hover:bg-white/[0.12] hover:text-white"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollRow(madeForYouRowRef, "right")}
+                    aria-label="Scroll Made For You right"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-white/75 transition-colors hover:border-white/35 hover:bg-white/[0.12] hover:text-white"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div
+                ref={madeForYouRowRef}
+                className="flex gap-5 overflow-x-auto scroll-smooth pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              >
+                {madeForYouMixes.map((mix) => (
+                  <div
+                    key={mix.id}
+                    role="button"
+                    tabIndex={0}
+                    onMouseEnter={() =>
+                      router.prefetch(`/mix/${encodeURIComponent(mix.id)}`)
+                    }
+                    onClick={() =>
+                      router.push(`/mix/${encodeURIComponent(mix.id)}`)
+                    }
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        router.push(`/mix/${encodeURIComponent(mix.id)}`);
+                      }
+                    }}
+                    className="group flex w-[200px] shrink-0 cursor-pointer flex-col text-left sm:w-[215px]"
+                  >
+                    {/* 2x2 Mosaic Cover + Sleek Frosted Footer Strip */}
+                    <div className="relative mb-3 aspect-square w-full overflow-hidden rounded-2xl bg-[#0e0e12] shadow-lg">
+                      <div className="grid h-full w-full grid-cols-2 grid-rows-2 gap-[2px] bg-[#0a0a0c] transition-transform duration-500 ease-out group-hover:scale-[1.03]">
+                        {[0, 1, 2, 3].map((slot) => {
+                          const t = mix.tracks[slot] || mix.tracks[0];
+                          return (
+                            <div
+                              key={slot}
+                              className="relative h-full w-full overflow-hidden bg-white/[0.04]"
+                            >
+                              {t && (
+                                <img
+                                  src={getHdArtwork(t.artwork, t.videoId)}
+                                  alt=""
+                                  aria-hidden="true"
+                                  loading="lazy"
+                                  referrerPolicy="no-referrer"
+                                  className="h-full w-full object-cover"
+                                />
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Sleek bottom frosted strip */}
+                      <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/95 via-black/75 to-transparent px-3.5 pb-3 pt-8">
+                        <div className="flex min-w-0 items-baseline gap-2">
+                          <span
+                            className={`text-lg font-extrabold tabular-nums tracking-tight ${
+                              mix.accentText || "text-[#38bdf8]"
+                            }`}
+                          >
+                            {mix.number}
+                          </span>
+                          <p className="truncate text-sm font-bold text-white">
+                            {mix.title}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            playAll(mix.tracks, false);
+                          }}
+                          aria-label={`Play ${mix.title}`}
+                          className="flex h-8 w-8 shrink-0 translate-y-1 items-center justify-center rounded-full bg-[#38bdf8] text-[#07131a] opacity-0 shadow-lg transition-all duration-200 hover:scale-110 group-hover:translate-y-0 group-hover:opacity-100"
+                        >
+                          <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <p className="line-clamp-2 text-xs leading-relaxed text-white/50">
+                      {mix.inspiredBy}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Shelves */}
+          {initialShelves.map((shelf) => (
+            <section key={shelf.id}>
+              <div className="mb-5 flex items-end justify-between gap-3">
+                <div>
+                  <h2 className="text-2xl font-bold tracking-tight text-white">
+                    {shelf.title}
+                  </h2>
+                  <p className="mt-0.5 text-sm text-[#9aa6bc]">
+                    {shelf.subtitle}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => playAll(shelf.tracks, false)}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/[0.07] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-white/[0.14]"
+                >
+                  <Play className="h-3 w-3 fill-current text-[#38bdf8]" />
+                  <span>Play All</span>
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                {shelf.tracks.slice(0, 10).map((track) => (
+                  <VinylCard
+                    key={track.videoId}
+                    track={track}
+                    queue={shelf.tracks}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

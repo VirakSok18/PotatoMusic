@@ -6,6 +6,7 @@ const PLAYLISTS_KEY = "potatomusic_playlists_v1";
 const SESSION_KEY = "potatomusic_session_v1";
 const SEARCHES_KEY = "potatomusic_searches_v1";
 const PREFS_KEY = "potatomusic_prefs_v1";
+const PLAY_COUNTS_KEY = "potatomusic_play_counts_v1";
 
 export interface PlayerPrefs {
   volume: number;
@@ -90,6 +91,17 @@ export function getRecentSearches(): string[] {
 
 export function saveRecentSearches(queries: string[]) {
   safeSave(SEARCHES_KEY, queries.slice(0, 8));
+}
+
+export function getPlayCounts(): Record<string, number> {
+  return safeParse<Record<string, number>>(PLAY_COUNTS_KEY, {});
+}
+
+export function incrementPlayCount(videoId: string): Record<string, number> {
+  const counts = getPlayCounts();
+  counts[videoId] = (counts[videoId] || 0) + 1;
+  safeSave(PLAY_COUNTS_KEY, counts);
+  return counts;
 }
 
 export function formatTime(seconds: number): string {

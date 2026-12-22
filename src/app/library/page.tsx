@@ -2,7 +2,6 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Play, Shuffle } from "lucide-react";
-import { TabBar } from "glisse";
 import { Suspense, useEffect, useState } from "react";
 import { usePlayer } from "@/components/PlayerContext";
 import { VinylCard } from "@/components/VinylCard";
@@ -13,53 +12,19 @@ function LibraryContent() {
   const searchParams = useSearchParams();
   const urlTab = searchParams.get("tab");
 
-  const { playAll, setIsExpanded, likedTracks, recentTracks } = usePlayer();
+  const { playAll, likedTracks, recentTracks } = usePlayer();
   const [tab, setTab] = useState<"recent" | "liked">("recent");
 
   useEffect(() => {
-    if (urlTab === "liked" || urlTab === "recent") {
-      setTab(urlTab);
-    }
+    setTab(urlTab === "liked" ? "liked" : "recent");
   }, [urlTab]);
 
-  const tabItems = [
-    { value: "recent", label: "Recent" },
-    { value: "liked", label: "Liked" },
-  ];
-
-  function renderActionBar(tracks: Track[]) {
-    if (tracks.length === 0) return null;
-    return (
-      <div className="mb-5 flex flex-wrap items-center gap-2.5">
-        <button
-          type="button"
-          onClick={() => {
-            playAll(tracks, false);
-            setIsExpanded(true);
-          }}
-          className="inline-flex h-10 items-center gap-2 rounded-full bg-[#38bdf8] px-5 text-xs font-semibold text-[#07131a]"
-        >
-          <Play className="h-4 w-4 fill-current" />
-          <span>Play All</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            playAll(tracks, true);
-            setIsExpanded(true);
-          }}
-          className="glass-pill inline-flex h-10 items-center gap-2 rounded-full px-5 text-xs font-semibold text-white hover:bg-white/[0.12]"
-        >
-          <Shuffle className="h-3.5 w-3.5 text-[#38bdf8]" />
-          <span>Shuffle</span>
-        </button>
-      </div>
-    );
-  }
+  const activeTracks = tab === "recent" ? recentTracks : likedTracks;
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 pb-10 pt-6 sm:px-8">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="w-full px-5 pb-16 pt-3 sm:px-8">
+      {/* Header + Tabs */}
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-white">
             Your Library
@@ -69,59 +34,77 @@ function LibraryContent() {
           </p>
         </div>
 
-        <TabBar
-          items={tabItems}
-          value={tab}
-          onValueChange={(val) => {
-            const next = val as "recent" | "liked";
-            setTab(next);
-            router.replace(`/library?tab=${next}`);
-          }}
-          aria-label="Library sections"
-        />
+        <div className="flex items-center gap-2">
+          {(
+            [
+              { value: "recent", label: "Recent", count: recentTracks.length },
+              { value: "liked", label: "Liked", count: likedTracks.length },
+            ] as const
+          ).map((item) => {
+            const isActive = tab === item.value;
+            return (
+              <button
+                key={item.value}
+                type="button"
+                onClick={() => {
+                  setTab(item.value);
+                  router.replace(`/library?tab=${item.value}`);
+                }}
+                className={`h-8 rounded-full px-4 text-xs font-semibold transition-colors ${
+                  isActive
+                    ? "bg-[#38bdf8] text-[#07131a]"
+                    : "bg-white/[0.07] text-white/75 hover:bg-white/[0.14] hover:text-white"
+                }`}
+              >
+                {item.label}{" "}
+                <span className="ml-1 tabular-nums opacity-70">
+                  {item.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {tab === "recent" && (
-        <>
-          {renderActionBar(recentTracks)}
-          {recentTracks.length === 0 ? (
-            <div className="glass-panel rounded-2xl p-12 text-center text-sm text-[#9aa6bc]">
-              Nothing played yet. Play a track from Home or Explore to see it
-              here.
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-              {recentTracks.map((track) => (
-                <VinylCard
-                  key={track.videoId}
-                  track={track}
-                  queue={recentTracks}
-                />
-              ))}
-            </div>
-          )}
-        </>
+      {/* Action Bar */}
+      {activeTracks.length > 0 && (
+        <div className="mb-6 mt-6 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => playAll(activeTracks, false)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#38bdf8] px-4 text-xs font-semibold text-[#07131a]"
+          >
+            <Play className="h-3.5 w-3.5 fill-current" />
+            <span>Play All</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => playAll(activeTracks, true)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/[0.07] px-4 text-xs font-semibold text-white hover:bg-white/[0.14]"
+          >
+            <Shuffle className="h-3.5 w-3.5 text-[#38bdf8]" />
+            <span>Shuffle</span>
+          </button>
+        </div>
       )}
 
-      {tab === "liked" && (
-        <>
-          {renderActionBar(likedTracks)}
-          {likedTracks.length === 0 ? (
-            <div className="glass-panel rounded-2xl p-12 text-center text-sm text-[#9aa6bc]">
-              No liked songs yet. Tap the heart on any track to save it here.
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-              {likedTracks.map((track) => (
-                <VinylCard
-                  key={track.videoId}
-                  track={track}
-                  queue={likedTracks}
-                />
-              ))}
-            </div>
-          )}
-        </>
+      {/* Grid */}
+      {activeTracks.length === 0 ? (
+        <div className="py-20 text-center text-sm text-white/45">
+          {tab === "recent"
+            ? "Nothing played yet. Play a track from Home or Explore to see it here."
+            : "No liked songs yet. Tap the heart on any track to save it here."}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          {activeTracks.map((track: Track) => (
+            <VinylCard
+              key={track.videoId}
+              track={track}
+              queue={activeTracks}
+            />
+          ))}
+        </div>
       )}
     </div>
   );
