@@ -58,7 +58,7 @@ export function MiniPlayer() {
   return (
     <>
       {/* Desktop: Floating bottom player bar */}
-      <footer className="glass-bar fixed bottom-4 left-24 right-6 z-40 mx-auto hidden h-20 max-w-4xl rounded-2xl shadow-[0_16px_48px_rgba(0,0,0,0.55)] lg:flex lg:items-center 2xl:right-72">
+      <footer className="glass-bar fixed bottom-4 left-24 right-6 z-40 mx-auto hidden h-20 max-w-4xl rounded-2xl shadow-[0_16px_48px_rgba(0,0,0,0.55)] backdrop-blur-xl lg:flex lg:items-center 2xl:right-72">
         <div className="grid w-full grid-cols-[minmax(0,1fr)_minmax(0,440px)_minmax(0,1fr)] items-center gap-4 px-5">
         {/* Left: Current track + mini spinning vinyl */}
         <div className="flex min-w-0 items-center gap-3">
