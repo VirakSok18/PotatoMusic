@@ -191,7 +191,7 @@ export async function getArtistDetail(
         .map((s) => mapSong(s))
         .filter(
           (t): t is Track =>
-            Boolean(t) &&
+            t !== null &&
             (t.artistId === artistId ||
               t.artist.toLowerCase().includes(artistLower))
         );

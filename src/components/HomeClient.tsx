@@ -602,14 +602,6 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
     });
   }
 
-  function handleQuickPlay(track: Track) {
-    if (currentTrack?.videoId === track.videoId) {
-      togglePlay();
-    } else {
-      playTrack(track, quickPickPool);
-    }
-  }
-
   const initialKey = query.trim().toLowerCase();
   const initialCached = initialKey ? searchCache.get(initialKey) : undefined;
 
