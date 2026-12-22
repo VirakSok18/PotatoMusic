@@ -857,7 +857,7 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
                           handleCollectionCardClick(heroCollection);
                         }
                       }}
-                      className="group relative flex min-h-[180px] cursor-pointer flex-col justify-end overflow-hidden rounded-2xl bg-white/[0.05] p-5 text-left lg:col-span-4"
+                      className="group relative flex min-h-[145px] cursor-pointer flex-col justify-end overflow-hidden rounded-2xl bg-white/[0.05] p-4 text-left lg:col-span-4 lg:min-h-[180px] lg:p-5"
                     >
                       <img
                         src={heroCollection.artwork}
@@ -901,7 +901,7 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
                 })()}
 
                 {/* Right: 2x3 Compact Art-Fade Bento Tiles */}
-                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:col-span-8 lg:grid-cols-2 xl:grid-cols-3 xl:grid-rows-2">
+                <div className="grid grid-cols-2 gap-2.5 lg:col-span-8 lg:grid-cols-2 lg:gap-3.5 xl:grid-cols-3 xl:grid-rows-2">
                   {sideCollections.map((col) => {
                     const isCurrent = Boolean(
                       currentTrack &&
@@ -920,14 +920,14 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
                             handleCollectionCardClick(col);
                           }
                         }}
-                        className={`group relative flex h-full min-h-[83px] cursor-pointer items-center overflow-hidden rounded-2xl pr-3 text-left transition-all duration-200 ${
+                        className={`group relative flex h-full min-h-[60px] cursor-pointer items-center overflow-hidden rounded-xl pr-2 text-left transition-all duration-200 lg:min-h-[83px] lg:rounded-2xl lg:pr-3 ${
                           isCurrent
                             ? "bg-white/[0.11]"
                             : "bg-white/[0.045] hover:bg-white/[0.09]"
                         }`}
                       >
                         {/* Sleek flush-left art-fade cover */}
-                        <div className="relative h-full w-24 shrink-0 overflow-hidden">
+                        <div className="relative h-full w-14 shrink-0 overflow-hidden lg:w-24">
                           <img
                             src={col.artwork}
                             alt={col.title}
