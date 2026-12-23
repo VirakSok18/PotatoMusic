@@ -966,12 +966,12 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
                   <h2 className="text-2xl font-bold tracking-tight text-white">
                     Recently Played
                   </h2>
-                  <p className="mt-0.5 text-sm text-[#9aa6bc]">
+                  <p className="mt-0.5 hidden text-sm text-[#9aa6bc] sm:block">
                     Pick up right where you left off
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="hidden items-center gap-2 sm:flex">
                   <button
                     type="button"
                     onClick={() => scrollRow(recentRowRef, "left")}
@@ -1015,12 +1015,12 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
                   <h2 className="text-2xl font-bold tracking-tight text-white">
                     Your Top Mixes
                   </h2>
-                  <p className="mt-0.5 text-sm text-[#9aa6bc]">
+                  <p className="mt-0.5 hidden text-sm text-[#9aa6bc] sm:block">
                     Blended playlists inspired by your listening history
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="hidden items-center gap-2 sm:flex">
                   <button
                     type="button"
                     onClick={() => scrollRow(mixesRowRef, "left")}
@@ -1136,12 +1136,12 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
                   <h2 className="text-2xl font-bold tracking-tight text-white">
                     Made For You
                   </h2>
-                  <p className="mt-0.5 text-sm text-[#9aa6bc]">
+                  <p className="mt-0.5 hidden text-sm text-[#9aa6bc] sm:block">
                     Daily Mixes &amp; fresh picks tailored to your listening
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="hidden items-center gap-2 sm:flex">
                   <button
                     type="button"
                     onClick={() => scrollRow(madeForYouRowRef, "left")}
@@ -1254,7 +1254,7 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
                   <h2 className="text-2xl font-bold tracking-tight text-white">
                     {shelf.title}
                   </h2>
-                  <p className="mt-0.5 text-sm text-[#9aa6bc]">
+                  <p className="mt-0.5 hidden text-sm text-[#9aa6bc] sm:block">
                     {shelf.subtitle}
                   </p>
                 </div>

@@ -344,7 +344,7 @@ export function ArtistClient({ artist }: { artist: ArtistDetail }) {
               <h2 className="text-2xl font-bold tracking-tight text-white">
                 Albums &amp; Singles
               </h2>
-              <div className="flex items-center gap-2">
+              <div className="hidden items-center gap-2 sm:flex">
                 <button
                   type="button"
                   onClick={() => scrollReleases("left")}
