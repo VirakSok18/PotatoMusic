@@ -150,7 +150,11 @@ export function VinylPlayer() {
     () =>
       queue.map((t) => ({
         title: t.title,
-        src: t.artwork || undefined,
+        src: t.artwork
+          ? t.artwork
+              .replace(/=w\d+-h\d+[^&]*/i, "=w720-h720-l90-rj")
+              .replace(/\/hqdefault\.jpg$/i, "/sddefault.jpg")
+          : `https://i.ytimg.com/vi/${t.videoId}/sddefault.jpg`,
         alt: `${t.title} by ${t.artist}`,
         label: "",
         fine: `${t.artist}${t.album ? ` · ${t.album}` : ""}`,
