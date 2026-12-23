@@ -87,9 +87,9 @@ function LeftNavRailInner() {
             className="flex h-11 w-11 items-center justify-center rounded-xl transition-transform duration-200 hover:scale-105"
           >
             <img
-              src="/potato-mascot.svg"
+              src="/potato-logo.png"
               alt="PotatoMusic"
-              className="h-10 w-10 object-contain"
+              className="h-11 w-11 object-contain"
             />
           </Link>
         </div>

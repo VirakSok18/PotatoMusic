@@ -27,8 +27,8 @@ export const metadata: Metadata = {
     statusBarStyle: "black-translucent",
   },
   icons: {
-    icon: "/potato-mascot.svg",
-    apple: "/potato-mascot.svg",
+    icon: "/potato-logo.png",
+    apple: "/potato-logo.png",
   },
 };
 
