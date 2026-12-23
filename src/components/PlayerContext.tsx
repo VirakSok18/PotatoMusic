@@ -107,11 +107,9 @@ interface PlayerContextValue {
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
 
-// Perceptual volume curve so 1%–30% gives super-quiet, fine-grained control while gaming
+// Direct 1:1 mapping (0–100) so every 1% step is a distinct YouTube volume level (no flat 1–12% zone)
 function toYouTubeVolume(uiPercent: number): number {
-  const clamped = Math.max(0, Math.min(100, Math.round(uiPercent)));
-  if (clamped === 0) return 0;
-  return Math.max(1, Math.round((clamped / 100) * (clamped / 100) * 100));
+  return Math.max(0, Math.min(100, Math.round(uiPercent)));
 }
 
 export function PlayerProvider({ children }: { children: React.ReactNode }) {
