@@ -436,19 +436,34 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
               indexRef.current >= 0 ? queueRef.current[indexRef.current] : null;
             const failedId = loadedVideoIdRef.current;
 
-            // Try auto-fallback to an embeddable YouTube upload (once per track)
+            // Try auto-fallback to an embeddable YouTube upload of the SAME song (once per track)
             if (cur && failedId && failedId === cur.videoId) {
               showToast("Finding playable version...");
+              const norm = (s: string) =>
+                s
+                  .toLowerCase()
+                  .replace(/[^\p{L}\p{N}\s]/gu, "")
+                  .replace(/\s+/g, " ")
+                  .trim();
+              const targetTitle = norm(cur.title);
               fetch(
                 `/api/search?q=${encodeURIComponent(
-                  `${cur.title} ${cur.artist} lyrics`
+                  `${cur.title} ${cur.artist} audio`
                 )}`
               )
                 .then((r) => (r.ok ? r.json() : null))
                 .then((data) => {
-                  const alt = (data?.tracks || []).find(
+                  const candidates: Track[] = (data?.tracks || []).filter(
                     (t: Track) => t.videoId && t.videoId !== failedId
                   );
+                  const alt = candidates.find((t) => {
+                    const tTitle = norm(t.title);
+                    return (
+                      tTitle === targetTitle ||
+                      tTitle.includes(targetTitle) ||
+                      targetTitle.includes(tTitle)
+                    );
+                  });
                   if (alt && playerRef.current) {
                     loadedVideoIdRef.current = alt.videoId;
                     playerRef.current.loadVideoById(alt.videoId);
