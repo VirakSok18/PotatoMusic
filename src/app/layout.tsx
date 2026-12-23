@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { DynamicAccent } from "@/components/DynamicAccent";
@@ -10,9 +10,26 @@ import { VinylPlayer } from "@/components/VinylPlayer";
 
 const inter = Inter({ subsets: ["latin"] });
 
+export const viewport: Viewport = {
+  themeColor: "#0a0a0c",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
 export const metadata: Metadata = {
   title: "PotatoMusic",
   description: "Minimal vinyl music player",
+  applicationName: "PotatoMusic",
+  appleWebApp: {
+    capable: true,
+    title: "PotatoMusic",
+    statusBarStyle: "black-translucent",
+  },
+  icons: {
+    icon: "/potato-mascot.svg",
+    apple: "/potato-mascot.svg",
+  },
 };
 
 export default function RootLayout({
