@@ -107,6 +107,13 @@ interface PlayerContextValue {
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
 
+// Perceptual volume curve so 1%–30% gives super-quiet, fine-grained control while gaming
+function toYouTubeVolume(uiPercent: number): number {
+  const clamped = Math.max(0, Math.min(100, Math.round(uiPercent)));
+  if (clamped === 0) return 0;
+  return Math.max(1, Math.round((clamped / 100) * (clamped / 100) * 100));
+}
+
 export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [queue, setQueue] = useState<Track[]>([]);
   const [currentIndex, setCurrentIndex] = useState<number>(-1);
@@ -175,7 +182,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     setShuffle(prefs.shuffle);
     prefsLoadedRef.current = true;
     if (playerReadyRef.current && playerRef.current) {
-      playerRef.current.setVolume(prefs.volume);
+      playerRef.current.setVolume(toYouTubeVolume(prefs.volume));
     }
     const saved = getSavedSession();
     if (saved && saved.queue.length > 0) {
@@ -388,7 +395,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         events: {
           onReady: (e) => {
             playerReadyRef.current = true;
-            e.target.setVolume(volumeRef.current);
+            e.target.setVolume(toYouTubeVolume(volumeRef.current));
             if (pendingVideoIdRef.current) {
               const vid = pendingVideoIdRef.current;
               pendingVideoIdRef.current = null;
@@ -629,7 +636,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         } else {
           const restore = lastVolumeRef.current || 85;
           setVolumeState(restore);
-          playerRef.current?.setVolume(restore);
+          playerRef.current?.setVolume(toYouTubeVolume(restore));
         }
       }
     };
@@ -788,11 +795,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setVolume = useCallback((vol: number) => {
-    const clamped = Math.max(0, Math.min(100, vol));
+    const clamped = Math.max(0, Math.min(100, Math.round(vol)));
     setVolumeState(clamped);
     if (clamped > 0) lastVolumeRef.current = clamped;
     if (playerReadyRef.current && playerRef.current) {
-      playerRef.current.setVolume(clamped);
+      playerRef.current.setVolume(toYouTubeVolume(clamped));
     }
   }, []);
 

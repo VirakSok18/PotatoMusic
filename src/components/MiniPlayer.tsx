@@ -231,11 +231,15 @@ export function MiniPlayer() {
               type="range"
               min={0}
               max={100}
+              step={1}
               value={volume}
               onChange={(e) => setVolume(Number(e.target.value))}
               aria-label="Volume"
               className="h-1 w-full min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-[#4d4d4d] accent-[#38bdf8]"
             />
+            <span className="w-8 shrink-0 text-right text-[11px] font-medium tabular-nums text-white/60">
+              {volume}%
+            </span>
           </div>
 
           {currentTrack && (

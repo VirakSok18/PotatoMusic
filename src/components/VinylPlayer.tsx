@@ -663,11 +663,15 @@ export function VinylPlayer() {
                 type="range"
                 min={0}
                 max={100}
+                step={1}
                 value={volume}
                 onChange={(e) => setVolume(Number(e.target.value))}
                 aria-label="Volume"
                 className="h-1 w-24 cursor-pointer appearance-none rounded-full bg-white/15 accent-white"
               />
+              <span className="w-8 shrink-0 text-right text-[11px] font-medium tabular-nums text-white/60">
+                {volume}%
+              </span>
               <button
                 type="button"
                 onClick={() => setIsExpanded(false)}

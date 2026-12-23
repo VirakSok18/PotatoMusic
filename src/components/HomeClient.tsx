@@ -814,28 +814,9 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
         </section>
       ) : (
         <div className="space-y-12">
-          {/* Top Quick-Picks Bento: Saved Playlists & Curated Mixes */}
+          {/* Top Quick-Picks Bento: Saved Playlists & Artists */}
           {heroCollection && (
             <section>
-              <div className="mb-4 flex items-end justify-between gap-3">
-                <div>
-                  <h2 className="text-2xl font-bold tracking-tight text-white">
-                    Your Mixes &amp; Playlists
-                  </h2>
-                  <p className="mt-0.5 text-sm text-[#9aa6bc]">
-                    Playlists &amp; collections you click most stay here
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => playAll(heroCollection.tracks, true)}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/[0.07] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-white/[0.14]"
-                >
-                  <Shuffle className="h-3 w-3 text-[#38bdf8]" />
-                  <span>Shuffle</span>
-                </button>
-              </div>
-
               <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12">
                 {/* Left: Full-bleed Spotlight Playlist/Mix Card */}
                 {(() => {
