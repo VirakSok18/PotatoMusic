@@ -214,7 +214,14 @@ export function MiniPlayer() {
 
         {/* Right: Volume + Expand player chevron */}
         <div className="flex items-center justify-end gap-4">
-          <div className="flex w-28 items-center gap-2">
+          <div
+            className="flex w-44 items-center gap-2"
+            title="Scroll wheel or drag for 1% precision"
+            onWheel={(e) => {
+              e.preventDefault();
+              setVolume(volume + (e.deltaY < 0 ? 1 : -1));
+            }}
+          >
             <button
               type="button"
               onClick={() => setVolume(volume > 0 ? 0 : 85)}

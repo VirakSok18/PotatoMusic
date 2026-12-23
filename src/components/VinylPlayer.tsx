@@ -646,7 +646,14 @@ export function VinylPlayer() {
             </div>
 
             {/* Right: Volume + Collapse button */}
-            <div className="flex items-center justify-end gap-2.5">
+            <div
+              className="flex items-center justify-end gap-2.5"
+              title="Scroll wheel or drag for 1% precision"
+              onWheel={(e) => {
+                e.preventDefault();
+                setVolume(volume + (e.deltaY < 0 ? 1 : -1));
+              }}
+            >
               <button
                 type="button"
                 onClick={() => setVolume(volume > 0 ? 0 : 85)}
@@ -667,7 +674,7 @@ export function VinylPlayer() {
                 value={volume}
                 onChange={(e) => setVolume(Number(e.target.value))}
                 aria-label="Volume"
-                className="h-1 w-24 cursor-pointer appearance-none rounded-full bg-white/15 accent-white"
+                className="h-1 w-28 cursor-pointer appearance-none rounded-full bg-white/15 accent-white"
               />
               <span className="w-8 shrink-0 text-right text-[11px] font-medium tabular-nums text-white/60">
                 {volume}%
