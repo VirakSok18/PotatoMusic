@@ -329,7 +329,7 @@ export function MiniPlayer() {
           </div>
         )}
 
-        <nav className="glass-bar flex h-14 items-center justify-around pb-[env(safe-area-inset-bottom)]">
+        <nav className="flex items-center justify-around border-t border-white/[0.08] bg-[#0a0a0c]/95 pt-2.5 pb-[calc(0.65rem+env(safe-area-inset-bottom))] backdrop-blur-xl">
           <Link
             href="/"
             className={`flex flex-col items-center gap-1 text-[11px] font-medium ${
