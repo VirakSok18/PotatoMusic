@@ -387,6 +387,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           fs: 0,
           iv_load_policy: 3,
           modestbranding: 1,
+          origin: window.location.origin,
           playsinline: 1,
           rel: 0,
         },
@@ -446,9 +447,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
                   .replace(/\s+/g, " ")
                   .trim();
               const targetTitle = norm(cur.title);
+              const targetArtist = norm(cur.artist);
               fetch(
                 `/api/search?q=${encodeURIComponent(
-                  `${cur.title} ${cur.artist} audio`
+                  `${cur.title} ${cur.artist}`
                 )}`
               )
                 .then((r) => (r.ok ? r.json() : null))
@@ -456,7 +458,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
                   const candidates: Track[] = (data?.tracks || []).filter(
                     (t: Track) => t.videoId && t.videoId !== failedId
                   );
-                  const alt = candidates.find((t) => {
+                  const titleMatches = candidates.filter((t) => {
                     const tTitle = norm(t.title);
                     return (
                       tTitle === targetTitle ||
@@ -464,6 +466,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
                       targetTitle.includes(tTitle)
                     );
                   });
+                  // Prefer another upload by the SAME artist first (e.g. album vs single upload)
+                  const alt =
+                    titleMatches.find((t) =>
+                      norm(t.artist).includes(targetArtist)
+                    ) || titleMatches[0];
                   if (alt && playerRef.current) {
                     loadedVideoIdRef.current = alt.videoId;
                     playerRef.current.loadVideoById(alt.videoId);
