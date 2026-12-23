@@ -25,10 +25,17 @@ function SearchContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlQ = searchParams.get("q") || "";
+  const urlTab = searchParams.get("tab");
+  const validTab =
+    urlTab === "songs" || urlTab === "artists" || urlTab === "albums"
+      ? urlTab
+      : "all";
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const [query, setQuery] = useState(urlQ);
-  const [tab, setTab] = useState<"all" | "songs" | "artists" | "albums">("all");
+  const [tab, setTab] = useState<"all" | "songs" | "artists" | "albums">(
+    validTab
+  );
   const [tracks, setTracks] = useState<Track[]>([]);
   const [artists, setArtists] = useState<ArtistSummary[]>([]);
   const [albums, setAlbums] = useState<AlbumSummary[]>([]);
@@ -41,6 +48,10 @@ function SearchContent() {
   useEffect(() => {
     setQuery(urlQ);
   }, [urlQ]);
+
+  useEffect(() => {
+    setTab(validTab);
+  }, [validTab]);
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -102,7 +113,21 @@ function SearchContent() {
   function handleChange(val: string) {
     setQuery(val);
     const trimmed = val.trim();
-    router.replace(trimmed ? `/search?q=${encodeURIComponent(trimmed)}` : "/search");
+    if (!trimmed) {
+      router.replace("/search");
+    } else {
+      const tabSuffix = tab !== "all" ? `&tab=${tab}` : "";
+      router.replace(`/search?q=${encodeURIComponent(trimmed)}${tabSuffix}`);
+    }
+  }
+
+  function handleTabChange(nextTab: "all" | "songs" | "artists" | "albums") {
+    setTab(nextTab);
+    const trimmed = query.trim();
+    if (trimmed) {
+      const tabSuffix = nextTab !== "all" ? `&tab=${nextTab}` : "";
+      router.replace(`/search?q=${encodeURIComponent(trimmed)}${tabSuffix}`);
+    }
   }
 
   return (
@@ -149,7 +174,7 @@ function SearchContent() {
                 <button
                   key={t}
                   type="button"
-                  onClick={() => setTab(t)}
+                  onClick={() => handleTabChange(t)}
                   className={`h-8 rounded-full px-3.5 text-xs font-semibold capitalize transition-colors ${
                     tab === t
                       ? "bg-[#38bdf8] text-[#07131a]"

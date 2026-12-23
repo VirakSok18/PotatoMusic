@@ -1,8 +1,9 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Play, Shuffle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { usePlayer } from "@/components/PlayerContext";
 import { VinylCard } from "@/components/VinylCard";
 import type { Track } from "@/lib/types";
@@ -60,13 +61,31 @@ const MOODS = [
 
 const moodCache = new Map<string, Track[]>();
 
-export default function ExplorePage() {
+function ExploreContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const urlMoodId = searchParams.get("mood");
+  const initialMood =
+    MOODS.find((m) => m.id === urlMoodId) || MOODS[0];
+
   const { playAll } = usePlayer();
-  const [activeMood, setActiveMood] = useState(MOODS[0]);
+  const [activeMood, setActiveMood] = useState(initialMood);
   const [tracks, setTracks] = useState<Track[]>(
-    () => moodCache.get(MOODS[0].id) || []
+    () => moodCache.get(initialMood.id) || []
   );
-  const [loading, setLoading] = useState(() => !moodCache.has(MOODS[0].id));
+  const [loading, setLoading] = useState(() => !moodCache.has(initialMood.id));
+
+  useEffect(() => {
+    const matched = MOODS.find((m) => m.id === urlMoodId);
+    if (matched && matched.id !== activeMood.id) {
+      setActiveMood(matched);
+    }
+  }, [urlMoodId]);
+
+  function handleMoodSelect(mood: (typeof MOODS)[number]) {
+    setActiveMood(mood);
+    router.replace(`/explore?mood=${encodeURIComponent(mood.id)}`);
+  }
 
   useEffect(() => {
     const cached = moodCache.get(activeMood.id);
@@ -141,7 +160,7 @@ export default function ExplorePage() {
             <button
               key={mood.id}
               type="button"
-              onClick={() => setActiveMood(mood)}
+              onClick={() => handleMoodSelect(mood)}
               className={`relative shrink-0 pb-3 text-sm font-semibold transition-colors ${
                 isActive ? "text-white" : "text-white/40 hover:text-white/80"
               }`}
@@ -182,5 +201,13 @@ export default function ExplorePage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function ExplorePage() {
+  return (
+    <Suspense fallback={null}>
+      <ExploreContent />
+    </Suspense>
   );
 }
