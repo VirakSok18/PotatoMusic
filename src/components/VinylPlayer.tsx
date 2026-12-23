@@ -233,7 +233,7 @@ export function VinylPlayer() {
       </div>
 
       {/* Top bar */}
-      <div className="relative z-20 grid grid-cols-[1fr_auto_1fr] items-center px-4 py-3 sm:px-8 sm:py-4">
+      <div className="relative z-20 grid grid-cols-[1fr_auto_1fr] items-center px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:px-8 sm:py-4">
         <div className="flex items-center">
           <button
             type="button"
