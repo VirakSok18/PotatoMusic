@@ -73,6 +73,9 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
   const [quickLoading, setQuickLoading] = useState(false);
   const [quickTracks, setQuickTracks] = useState<Track[]>([]);
   const [quickArtists, setQuickArtists] = useState<ArtistSummary[]>([]);
+  const [artistAvatars, setArtistAvatars] = useState<Record<string, string>>(
+    {}
+  );
   const quickBoxRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -314,6 +317,33 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
 
   const heroCollection = quickCollections[0] || null;
   const sideCollections = quickCollections.slice(1, 7);
+
+  // Fetch real artist profile photos for artist tiles in the top Bento
+  useEffect(() => {
+    const missingNames = quickCollections
+      .filter(
+        (c) =>
+          c.kind === "artist" && !artistAvatars[c.title.toLowerCase()]
+      )
+      .map((c) => c.title);
+
+    if (missingNames.length === 0) return;
+
+    let cancelled = false;
+    fetch(
+      `/api/artist-avatar?names=${encodeURIComponent(missingNames.join("||"))}`
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { avatars?: Record<string, string> } | null) => {
+        if (cancelled || !data?.avatars) return;
+        setArtistAvatars((prev) => ({ ...prev, ...data.avatars }));
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [quickCollections, artistAvatars]);
 
   // Personalized "Your Top Mixes" generated from user's top artists + listening history + discovery tracks
   const MIX_PALETTES = [
@@ -1185,10 +1215,16 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
                       {/* Flush-left uncropped 1:1 square artwork fading smoothly into the card */}
                       <div className="relative w-[150px] shrink-0 self-stretch overflow-hidden lg:w-[190px]">
                         <img
-                          src={heroCollection.artwork}
+                          src={
+                            (heroCollection.kind === "artist" &&
+                              artistAvatars[
+                                heroCollection.title.toLowerCase()
+                              ]) ||
+                            heroCollection.artwork
+                          }
                           alt={heroCollection.title}
                           referrerPolicy="no-referrer"
-                          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                          className="h-full w-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-105"
                         />
                         <div className="pointer-events-none absolute inset-y-0 right-0 w-14 bg-gradient-to-l from-[#141418] to-transparent" />
                       </div>
@@ -1262,11 +1298,15 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
                         {/* Sleek flush-left art-fade cover */}
                         <div className="relative h-full w-14 shrink-0 overflow-hidden lg:w-24">
                           <img
-                            src={col.artwork}
+                            src={
+                              (col.kind === "artist" &&
+                                artistAvatars[col.title.toLowerCase()]) ||
+                              col.artwork
+                            }
                             alt={col.title}
                             loading="lazy"
                             referrerPolicy="no-referrer"
-                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                            className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
                           />
                           <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[#141418] to-transparent" />
                         </div>
