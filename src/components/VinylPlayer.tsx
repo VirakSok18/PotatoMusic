@@ -281,7 +281,7 @@ export function VinylPlayer() {
       {/* Main Stage: Full 3D Disc Cascade Carousel + Lyrics/Queue side drawer */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         <div className="relative min-w-0 flex-1">
-          <div className={`h-full w-full ${isCompact && !isMobile ? "pt-12 pb-24" : ""}`}>
+          <div className={`h-full w-full ${isCompact && !isMobile ? "pb-28" : ""}`}>
             <DiscCascadeCarousel
               items={discItems}
               index={Math.max(0, currentIndex)}
@@ -293,7 +293,7 @@ export function VinylPlayer() {
                 isMobile
                   ? "164px"
                   : isCompact
-                  ? "clamp(155px, min(28vh, 22vw), 215px)"
+                  ? "clamp(150px, min(26vh, 21vw), 205px)"
                   : "clamp(220px, min(48vmin, 34vw), 350px)"
               }
               spacing={isMobile ? 1.32 : 1.55}
@@ -319,7 +319,7 @@ export function VinylPlayer() {
           {syncedLyrics.length > 0 && (
             <div
               className={`pointer-events-none absolute inset-x-0 z-10 flex justify-center px-5 sm:px-6 ${
-                isCompact && !isMobile ? "bottom-3" : "bottom-6 sm:bottom-11"
+                isCompact && !isMobile ? "bottom-10" : "bottom-6 sm:bottom-11"
               }`}
             >
               <div
