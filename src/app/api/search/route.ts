@@ -10,8 +10,8 @@ function normalize(str: string): string {
     .trim();
 }
 
-const UNOFFICIAL_RE =
-  /\b(cover|remix|slowed|reverb|sped up|nightcore|techno|overlapped|karaoke|instrumental|8d|mashup|guitar cover|piano cover|lofi|bootleg|edit)\b/i;
+const SPAM_RE =
+  /\b(karaoke|instrumental|8d|nightcore|slowed|sped up|guitar cover|piano cover|bootleg|mashup)\b/i;
 
 function rankTracks(
   tracks: Track[],
@@ -19,7 +19,7 @@ function rankTracks(
   rawQuery: string
 ): Track[] {
   const qNorm = normalize(rawQuery);
-  const queryWantsUnofficial = UNOFFICIAL_RE.test(rawQuery);
+  const queryWantsSpam = SPAM_RE.test(rawQuery);
   const topArtistName = artists[0]?.name ? normalize(artists[0].name) : "";
   const matchedArtistNames = new Set(
     artists.slice(0, 4).map((a) => normalize(a.name))
@@ -31,32 +31,35 @@ function rankTracks(
       const artistNorm = normalize(track.artist);
       let score = 0;
 
-      // Title relevance
+      // Trust YouTube Music's live popularity / trending order strongly
+      score += Math.max(0, 60 - idx * 6);
+
+      // Balanced title relevance (won't let a random cover override a #1 trending hit)
       if (titleNorm === qNorm) {
-        score += 100;
+        score += 28;
       } else if (titleNorm.startsWith(qNorm)) {
-        score += 65;
+        score += 20;
       } else if (titleNorm.includes(qNorm)) {
-        score += 35;
+        score += 12;
       }
 
-      // Boost tracks by the top matching artist(s) (e.g. Arctic Monkeys for "Do I wanna know")
+      // Boost tracks by the top matching artist(s) & verified album releases
       if (topArtistName && artistNorm === topArtistName) {
-        score += 55;
+        score += 35;
       } else if (matchedArtistNames.has(artistNorm)) {
-        score += 25;
+        score += 18;
+      }
+      if (track.albumId && !track.albumId.startsWith("UC")) {
+        score += 8;
       }
 
-      // Penalize covers, remixes, slowed, techno, etc. unless explicitly searched
+      // Only penalize obvious spam unless explicitly searched
       if (
-        !queryWantsUnofficial &&
-        (UNOFFICIAL_RE.test(track.title) || UNOFFICIAL_RE.test(track.artist))
+        !queryWantsSpam &&
+        (SPAM_RE.test(track.title) || SPAM_RE.test(track.artist))
       ) {
-        score -= 50;
+        score -= 55;
       }
-
-      // Gentle tiebreaker preserving YouTube Music's own popularity order
-      score -= idx * 0.5;
 
       return { track, score };
     })

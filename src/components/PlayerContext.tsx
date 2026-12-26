@@ -466,11 +466,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
                       targetTitle.includes(tTitle)
                     );
                   });
-                  // Prefer another upload by the SAME artist first (e.g. album vs single upload)
-                  const alt =
-                    titleMatches.find((t) =>
-                      norm(t.artist).includes(targetArtist)
-                    ) || titleMatches[0];
+                  // Strictly require an alternate upload of the SAME song by the SAME artist (never play a cover)
+                  const alt = titleMatches.find((t) =>
+                    norm(t.artist).includes(targetArtist)
+                  );
                   if (alt && playerRef.current) {
                     loadedVideoIdRef.current = alt.videoId;
                     playerRef.current.loadVideoById(alt.videoId);
