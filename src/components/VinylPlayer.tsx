@@ -319,7 +319,7 @@ export function VinylPlayer() {
           {syncedLyrics.length > 0 && (
             <div
               className={`pointer-events-none absolute inset-x-0 z-10 flex justify-center px-5 sm:px-6 ${
-                isCompact && !isMobile ? "bottom-16" : "bottom-6 sm:bottom-11"
+                isCompact && !isMobile ? "bottom-10" : "bottom-6 sm:bottom-11"
               }`}
             >
               <div
@@ -341,14 +341,14 @@ export function VinylPlayer() {
                 }}
                 className={`pointer-events-auto w-full max-w-3xl overflow-y-auto overscroll-contain text-center [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
                   isCompact && !isMobile
-                    ? "h-[104px]"
+                    ? "h-[148px]"
                     : "h-[126px] sm:h-[168px]"
                 }`}
                 style={{
                   maskImage:
-                    "linear-gradient(to bottom, transparent 0%, black 22%, black 78%, transparent 100%)",
+                    "linear-gradient(to bottom, transparent 0%, black 12%, black 88%, transparent 100%)",
                   WebkitMaskImage:
-                    "linear-gradient(to bottom, transparent 0%, black 22%, black 78%, transparent 100%)",
+                    "linear-gradient(to bottom, transparent 0%, black 12%, black 88%, transparent 100%)",
                 }}
               >
                 <div className="flex flex-col items-center gap-2 py-16">
