@@ -77,18 +77,18 @@ function rankTracks(
           popArtist.includes(artistNorm);
 
         if (titleMatches && artistMatches) {
-          score += Math.max(35, 90 - pIdx * 14);
+          score += Math.max(60, 220 - pIdx * 40);
           break;
         }
       }
 
-      // Balanced title relevance
+      // Light title relevance (never let an obscure exact-word match beat #1 popular hit)
       if (titleNorm === qNorm) {
-        score += 24;
-      } else if (titleNorm.startsWith(qNorm)) {
-        score += 18;
-      } else if (titleNorm.includes(qNorm)) {
         score += 10;
+      } else if (titleNorm.startsWith(qNorm)) {
+        score += 8;
+      } else if (titleNorm.includes(qNorm)) {
+        score += 4;
       }
 
       // Boost tracks by the top matching artist(s) & verified album releases
