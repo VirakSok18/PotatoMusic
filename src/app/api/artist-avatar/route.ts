@@ -28,11 +28,13 @@ async function lookupArtistAvatar(name: string): Promise<string | null> {
       data?: Array<{ name?: string; picture_xl?: string; picture_big?: string }>;
     };
     const targetNorm = normalizeName(name);
-    // Strict match so "Daniel 다니엘" never gets "Daniel Caesar"'s photo
-    const match = (json.data || []).find((a) => {
-      const candidateNorm = normalizeName(a.name || "");
-      return candidateNorm === targetNorm;
-    });
+    const isPureNonLatin = !/[a-z]/i.test(targetNorm) && targetNorm.length > 0;
+    // Strict match for Latin/mixed names so "Daniel 다니엘" never gets "Daniel Caesar"'s photo;
+    // for pure non-Latin names (e.g. "헤이즈"), trust Deezer's top canonical artist ("Heize") so duplicates merge.
+    const match =
+      (json.data || []).find(
+        (a) => normalizeName(a.name || "") === targetNorm
+      ) || (isPureNonLatin ? json.data?.[0] : undefined);
     const url = match?.picture_xl || match?.picture_big || null;
     avatarCache.set(key, {
       url,
