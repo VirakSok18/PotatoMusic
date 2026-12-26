@@ -116,7 +116,7 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
     setQuickLoading(true);
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      fetch(`/api/quick-search?q=${encodeURIComponent(trimmed)}`, {
+      fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, {
         signal: controller.signal,
       })
         .then((r) => r.json())
@@ -124,12 +124,13 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
           (data: {
             tracks?: Track[];
             artists?: ArtistSummary[];
+            albums?: AlbumSummary[];
           }) => {
             if (controller.signal.aborted) return;
             const payload = {
               tracks: data.tracks || [],
               artists: data.artists || [],
-              albums: [],
+              albums: data.albums || [],
             };
             searchCache.set(key, payload);
             setQuickTracks(payload.tracks.slice(0, 5));
@@ -140,7 +141,7 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
         .finally(() => {
           if (!controller.signal.aborted) setQuickLoading(false);
         });
-    }, 120);
+    }, 260);
 
     return () => {
       clearTimeout(timer);
@@ -920,9 +921,10 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
           )}
         </section>
       ) : (
-        <div className="space-y-10">
+        <div className="space-y-12">
+          <div>
           {/* Top Command & Discovery Header */}
-          <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <header className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
                 {greetingText}
@@ -1059,7 +1061,6 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
                                     } else {
                                       playTrack(track, quickTracks);
                                     }
-                                    setQuickOpen(false);
                                   }}
                                   className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-white/[0.07]"
                                 >
@@ -1265,6 +1266,7 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
               </div>
             </section>
           )}
+          </div>
 
           {/* Recently Played Horizontal Carousel */}
           {recentTracks.length > 0 && (
