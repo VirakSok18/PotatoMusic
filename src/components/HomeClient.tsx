@@ -6,14 +6,15 @@ import {
   ChevronLeft,
   ChevronRight,
   Disc3,
+  Heart,
   ListMusic,
   Loader2,
   Mic2,
   Pause,
   Play,
   Radio,
-  Search,
   Shuffle,
+  TrendingUp,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { resolveArtistId } from "@/components/ArtistLink";
@@ -66,7 +67,6 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
   const [mixClicks, setMixClicks] = useState<Record<string, number>>(() =>
     getPlayCounts()
   );
-  const [quickSearch, setQuickSearch] = useState("");
 
   const greetingText = useMemo(() => {
     const h = new Date().getHours();
@@ -75,16 +75,6 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
     if (h < 18) return "Good afternoon";
     return "Good evening";
   }, []);
-
-  const handleQuickSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = quickSearch.trim();
-    if (!trimmed) {
-      router.push("/search");
-      return;
-    }
-    router.push(`/search?q=${encodeURIComponent(trimmed)}`);
-  };
 
   const handleStartRadio = () => {
     const poolMap = new Map<string, Track>();
@@ -873,21 +863,7 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
               </p>
             </div>
 
-            <div className="flex items-center gap-2.5">
-              <form
-                onSubmit={handleQuickSearchSubmit}
-                className="relative flex-1 sm:w-64 md:w-72"
-              >
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/40" />
-                <input
-                  type="text"
-                  value={quickSearch}
-                  onChange={(e) => setQuickSearch(e.target.value)}
-                  placeholder="Quick search..."
-                  className="h-9 w-full rounded-full border border-white/[0.1] bg-white/[0.04] pl-9 pr-4 text-xs text-white placeholder-white/40 outline-none transition-colors focus:border-[#38bdf8]/50 focus:bg-white/[0.07]"
-                />
-              </form>
-
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={handleStartRadio}
@@ -896,6 +872,25 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
                 <Radio className="h-3.5 w-3.5 text-[#38bdf8]" />
                 <span>Play Radio</span>
               </button>
+
+              {likedTracks.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => playAll(likedTracks, true)}
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-white/[0.1] bg-white/[0.04] px-3.5 text-xs font-semibold text-white/85 transition-all hover:border-rose-400/40 hover:bg-rose-500/15 hover:text-rose-300"
+                >
+                  <Heart className="h-3.5 w-3.5 text-rose-400" />
+                  <span>Liked Mix</span>
+                </button>
+              )}
+
+              <Link
+                href="/chart/top-hits"
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-white/[0.1] bg-white/[0.04] px-3.5 text-xs font-semibold text-white/85 transition-all hover:border-white/25 hover:bg-white/[0.1] hover:text-white"
+              >
+                <TrendingUp className="h-3.5 w-3.5 text-amber-400" />
+                <span>Top Charts</span>
+              </Link>
             </div>
           </header>
 
