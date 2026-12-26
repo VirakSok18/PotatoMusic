@@ -13,8 +13,10 @@ import {
   Pause,
   Play,
   Radio,
+  Search,
   Shuffle,
   TrendingUp,
+  X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { resolveArtistId } from "@/components/ArtistLink";
@@ -57,6 +59,7 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
     playlists,
     currentTrack,
     isPlaying,
+    playTrack,
     togglePlay,
     playAll,
   } = usePlayer();
@@ -67,6 +70,86 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
   const [mixClicks, setMixClicks] = useState<Record<string, number>>(() =>
     getPlayCounts()
   );
+  const [quickQuery, setQuickQuery] = useState("");
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickLoading, setQuickLoading] = useState(false);
+  const [quickTracks, setQuickTracks] = useState<Track[]>([]);
+  const [quickArtists, setQuickArtists] = useState<ArtistSummary[]>([]);
+  const quickBoxRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        quickBoxRef.current &&
+        !quickBoxRef.current.contains(e.target as Node)
+      ) {
+        setQuickOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setQuickOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, []);
+
+  useEffect(() => {
+    const trimmed = quickQuery.trim();
+    if (!trimmed) {
+      setQuickTracks([]);
+      setQuickArtists([]);
+      setQuickLoading(false);
+      return;
+    }
+
+    const key = trimmed.toLowerCase();
+    const cached = searchCache.get(key);
+    if (cached) {
+      setQuickTracks(cached.tracks.slice(0, 5));
+      setQuickArtists(cached.artists.slice(0, 2));
+      setQuickLoading(false);
+      return;
+    }
+
+    setQuickLoading(true);
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, {
+        signal: controller.signal,
+      })
+        .then((r) => r.json())
+        .then(
+          (data: {
+            tracks?: Track[];
+            artists?: ArtistSummary[];
+            albums?: AlbumSummary[];
+          }) => {
+            if (controller.signal.aborted) return;
+            const payload = {
+              tracks: data.tracks || [],
+              artists: data.artists || [],
+              albums: data.albums || [],
+            };
+            searchCache.set(key, payload);
+            setQuickTracks(payload.tracks.slice(0, 5));
+            setQuickArtists(payload.artists.slice(0, 2));
+          }
+        )
+        .catch(() => {})
+        .finally(() => {
+          if (!controller.signal.aborted) setQuickLoading(false);
+        });
+    }, 260);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [quickQuery]);
 
   const greetingText = useMemo(() => {
     const h = new Date().getHours();
@@ -863,7 +946,174 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {/* Live Quick Search with Dropdown */}
+              <div
+                ref={quickBoxRef}
+                className="relative flex-1 sm:w-72 md:w-80"
+              >
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const trimmed = quickQuery.trim();
+                    setQuickOpen(false);
+                    if (trimmed) {
+                      router.push(`/search?q=${encodeURIComponent(trimmed)}`);
+                    } else {
+                      router.push("/search");
+                    }
+                  }}
+                >
+                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/45" />
+                  <input
+                    type="text"
+                    value={quickQuery}
+                    onFocus={() => setQuickOpen(true)}
+                    onChange={(e) => {
+                      setQuickQuery(e.target.value);
+                      setQuickOpen(true);
+                    }}
+                    placeholder="Quick search songs or artists..."
+                    className="h-9 w-full rounded-full border border-white/[0.12] bg-white/[0.05] pl-9 pr-8 text-xs text-white placeholder-white/40 outline-none transition-colors focus:border-[#38bdf8]/50 focus:bg-white/[0.08]"
+                  />
+                  {quickQuery && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuickQuery("");
+                        setQuickTracks([]);
+                        setQuickArtists([]);
+                      }}
+                      aria-label="Clear search"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/45 hover:text-white"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </form>
+
+                {/* Live Search Popover */}
+                {quickOpen && quickQuery.trim().length > 0 && (
+                  <div className="absolute right-0 top-11 z-50 w-full min-w-[300px] overflow-hidden rounded-2xl border border-white/[0.12] bg-[#121217]/95 shadow-2xl backdrop-blur-2xl sm:w-[360px]">
+                    {quickLoading &&
+                    quickTracks.length === 0 &&
+                    quickArtists.length === 0 ? (
+                      <div className="flex items-center justify-center gap-2 py-6 text-xs text-white/50">
+                        <Loader2 className="h-4 w-4 animate-spin text-[#38bdf8]" />
+                        <span>Searching...</span>
+                      </div>
+                    ) : quickTracks.length === 0 &&
+                      quickArtists.length === 0 ? (
+                      <div className="py-6 text-center text-xs text-white/45">
+                        No quick matches found
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-white/[0.06]">
+                        {quickArtists.length > 0 && (
+                          <div className="p-2">
+                            <p className="px-2 pb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white/40">
+                              Artists
+                            </p>
+                            {quickArtists.map((artist) => (
+                              <Link
+                                key={artist.artistId}
+                                href={`/artist/${encodeURIComponent(artist.artistId)}`}
+                                onClick={() => setQuickOpen(false)}
+                                className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-white/[0.07]"
+                              >
+                                <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-white/[0.08]">
+                                  {artist.artwork && (
+                                    <img
+                                      src={getHdArtwork(artist.artwork)}
+                                      alt={artist.name}
+                                      referrerPolicy="no-referrer"
+                                      className="h-full w-full object-cover"
+                                    />
+                                  )}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate text-xs font-semibold text-white">
+                                    {artist.name}
+                                  </p>
+                                  <p className="text-[10px] text-white/45">
+                                    Artist
+                                  </p>
+                                </div>
+                              </Link>
+                            ))}
+                          </div>
+                        )}
+
+                        {quickTracks.length > 0 && (
+                          <div className="p-2">
+                            <p className="px-2 pb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white/40">
+                              Songs
+                            </p>
+                            {quickTracks.map((track) => {
+                              const isActive =
+                                currentTrack?.videoId === track.videoId;
+                              return (
+                                <button
+                                  key={track.videoId}
+                                  type="button"
+                                  onClick={() => {
+                                    if (isActive) {
+                                      togglePlay();
+                                    } else {
+                                      playTrack(track, quickTracks);
+                                    }
+                                    setQuickOpen(false);
+                                  }}
+                                  className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-white/[0.07]"
+                                >
+                                  <img
+                                    src={getHdArtwork(
+                                      track.artwork,
+                                      track.videoId
+                                    )}
+                                    alt={track.title}
+                                    referrerPolicy="no-referrer"
+                                    className="h-9 w-9 shrink-0 rounded-lg object-cover"
+                                  />
+                                  <div className="min-w-0 flex-1">
+                                    <p
+                                      className={`truncate text-xs font-semibold ${
+                                        isActive
+                                          ? "text-[#38bdf8]"
+                                          : "text-white"
+                                      }`}
+                                    >
+                                      {track.title}
+                                    </p>
+                                    <p className="truncate text-[11px] text-white/50">
+                                      {track.artist}
+                                    </p>
+                                  </div>
+                                  {isActive && isPlaying ? (
+                                    <EqualizerBars playing={true} />
+                                  ) : (
+                                    <Play className="h-3.5 w-3.5 shrink-0 text-white/40" />
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        <Link
+                          href={`/search?q=${encodeURIComponent(quickQuery.trim())}`}
+                          onClick={() => setQuickOpen(false)}
+                          className="flex items-center justify-center gap-1.5 bg-white/[0.03] px-4 py-2.5 text-xs font-semibold text-[#38bdf8] transition-colors hover:bg-white/[0.08]"
+                        >
+                          <span>See more results</span>
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
               <button
                 type="button"
                 onClick={handleStartRadio}
