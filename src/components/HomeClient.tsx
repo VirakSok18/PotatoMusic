@@ -226,7 +226,7 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
       const likeBoost = likedIds.has(track.videoId) ? 2 : 0;
 
       const artistName = (track.artist || "").trim();
-      if (artistName) {
+      if (artistName && !/^\d+:\d+$/.test(artistName)) {
         const key = artistName.toLowerCase();
         if (!artistGroups.has(key)) {
           artistGroups.set(key, { name: artistName, tracks: [], score: 0 });
@@ -290,7 +290,26 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
       });
     }
 
-    return items.sort((a, b) => b.score - a.score).slice(0, 7);
+    const sorted = items.sort((a, b) => b.score - a.score);
+    const deduped: QuickCollection[] = [];
+    const usedArtists = new Set<string>();
+    const usedArtwork = new Set<string>();
+
+    for (const item of sorted) {
+      if (deduped.length >= 7) break;
+      const artistKey =
+        item.kind === "artist"
+          ? item.title.toLowerCase()
+          : item.kind === "album"
+            ? item.subtitle.toLowerCase()
+            : "";
+      if (artistKey && usedArtists.has(artistKey)) continue;
+      if (item.artwork && usedArtwork.has(item.artwork)) continue;
+      if (artistKey) usedArtists.add(artistKey);
+      if (item.artwork) usedArtwork.add(item.artwork);
+      deduped.push(item);
+    }
+    return deduped;
   }, [likedTracks, playlists, recentTracks, mixClicks]);
 
   const heroCollection = quickCollections[0] || null;
@@ -929,18 +948,18 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
               <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
                 {greetingText}
               </h1>
-              <p className="mt-1 flex items-center gap-2 truncate text-xs text-white/50">
+              <p className="mt-0.5 flex items-center gap-2 truncate text-sm text-[#9aa6bc]">
                 <Disc3
                   className={`h-3.5 w-3.5 shrink-0 text-[#38bdf8] ${
                     currentTrack && isPlaying
                       ? "animate-[spin_4s_linear_infinite]"
-                      : "opacity-45"
+                      : "opacity-50"
                   }`}
                 />
                 <span className="truncate">
                   {currentTrack ? (
                     <>
-                      <span className="font-medium text-white/80">
+                      <span className="font-medium text-white/85">
                         {currentTrack.title}
                       </span>
                       <span className="mx-1.5 text-white/30">·</span>
@@ -1157,44 +1176,62 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
                           handleCollectionCardClick(heroCollection);
                         }
                       }}
-                      className="group relative flex min-h-[145px] cursor-pointer flex-col justify-end overflow-hidden rounded-2xl bg-white/[0.05] p-4 text-left lg:col-span-4 lg:min-h-[180px] lg:p-5"
+                      className="group relative flex min-h-[145px] cursor-pointer items-center gap-4 overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4 text-left transition-colors hover:border-white/[0.16] lg:col-span-4 lg:min-h-[180px] lg:gap-5 lg:p-5"
                     >
+                      {/* Blurred ambient backdrop */}
                       <img
                         src={heroCollection.artwork}
-                        alt={heroCollection.title}
+                        alt=""
+                        aria-hidden="true"
                         referrerPolicy="no-referrer"
-                        className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                        className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-35 blur-2xl transition-opacity duration-500 group-hover:opacity-50"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/15" />
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/65 via-black/55 to-black/75" />
 
-                      <div className="relative z-10 flex items-end justify-between gap-3">
+                      {/* Full uncropped 1:1 square artwork */}
+                      <div className="relative z-10 h-28 w-28 shrink-0 overflow-hidden rounded-xl bg-white/[0.06] shadow-2xl ring-1 ring-white/15 lg:h-32 lg:w-32">
+                        <img
+                          src={heroCollection.artwork}
+                          alt={heroCollection.title}
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                        />
+                      </div>
+
+                      <div className="relative z-10 flex min-w-0 flex-1 flex-col justify-between self-stretch py-1">
                         <div className="min-w-0">
-                          <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.14em] text-white/65">
+                          <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.14em] text-white/60">
                             {heroCollection.kind}
                           </span>
                           <p
-                            className={`truncate text-lg font-bold leading-tight ${
+                            className={`line-clamp-2 text-lg font-bold leading-snug lg:text-xl ${
                               isHeroCurrent ? "text-[#38bdf8]" : "text-white"
                             }`}
                           >
                             {heroCollection.title}
                           </p>
+                          <p className="mt-1 truncate text-xs text-white/50">
+                            {heroCollection.subtitle}
+                          </p>
                         </div>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleCollectionPlay(heroCollection);
-                          }}
-                          aria-label={`Play ${heroCollection.title}`}
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#38bdf8] text-[#07131a] shadow-lg transition-transform duration-200 hover:scale-110"
-                        >
-                          {isHeroCurrent && isPlaying ? (
-                            <Pause className="h-4 w-4 fill-current" />
-                          ) : (
-                            <Play className="ml-0.5 h-4 w-4 fill-current" />
-                          )}
-                        </button>
+
+                        <div className="mt-3 flex items-center justify-end">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleCollectionPlay(heroCollection);
+                            }}
+                            aria-label={`Play ${heroCollection.title}`}
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#38bdf8] text-[#07131a] shadow-lg transition-transform duration-200 hover:scale-110"
+                          >
+                            {isHeroCurrent && isPlaying ? (
+                              <Pause className="h-4 w-4 fill-current" />
+                            ) : (
+                              <Play className="ml-0.5 h-4 w-4 fill-current" />
+                            )}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
