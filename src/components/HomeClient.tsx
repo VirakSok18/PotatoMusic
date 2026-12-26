@@ -1183,7 +1183,7 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
                       }`}
                     >
                       {/* Flush-left uncropped 1:1 square artwork fading smoothly into the card */}
-                      <div className="relative h-full aspect-square shrink-0 overflow-hidden">
+                      <div className="relative w-[150px] shrink-0 self-stretch overflow-hidden lg:w-[190px]">
                         <img
                           src={heroCollection.artwork}
                           alt={heroCollection.title}
