@@ -13,13 +13,14 @@ function normalize(str: string): string {
 const SPAM_RE =
   /\b(karaoke|instrumental|8d|nightcore|slowed|sped up|guitar cover|piano cover|bootleg|mashup)\b/i;
 
-interface ApplePopularSong {
-  trackName?: string;
-  artistName?: string;
+interface PopularCandidate {
+  trackName: string;
+  artistName: string;
   collectionName?: string;
-  artworkUrl100?: string;
-  trackTimeMillis?: number;
-  deezerRank?: number;
+  artworkUrl?: string;
+  duration?: number;
+  deezerRank: number;
+  isAppleTopOne?: boolean;
 }
 
 async function fetchArtistProfilePicture(
@@ -55,29 +56,111 @@ async function fetchDeezerRank(title: string, artist: string): Promise<number> {
   }
 }
 
-async function fetchApplePopularMatches(
+async function fetchPopularCandidates(
   query: string
-): Promise<ApplePopularSong[]> {
+): Promise<PopularCandidate[]> {
+  const qNorm = normalize(query);
   try {
-    const res = await fetch(
-      `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=6`,
-      { next: { revalidate: 300 } }
-    );
-    if (!res.ok) return [];
-    const json = (await res.json()) as { results?: ApplePopularSong[] };
-    const items = (json.results || []).filter(
-      (r) => r.trackName && r.artistName
-    );
-    const enriched = await Promise.all(
-      items.map(async (item) => ({
-        ...item,
-        deezerRank: await fetchDeezerRank(
-          item.trackName || "",
-          item.artistName || ""
-        ),
-      }))
-    );
-    return enriched;
+    const [appleRes, deezerRes] = await Promise.all([
+      fetch(
+        `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=6`,
+        { next: { revalidate: 300 } }
+      ),
+      fetch(
+        `https://api.deezer.com/search/track?q=${encodeURIComponent(query)}&order=RANKING&limit=10`,
+        { next: { revalidate: 300 } }
+      ),
+    ]);
+
+    const map = new Map<string, PopularCandidate>();
+
+    // 1. Deezer global streaming popularity (order=RANKING)
+    if (deezerRes.ok) {
+      const dJson = (await deezerRes.json()) as {
+        data?: Array<{
+          title?: string;
+          duration?: number;
+          rank?: number;
+          artist?: { name?: string };
+          album?: { title?: string; cover_xl?: string; cover_big?: string };
+        }>;
+      };
+      for (const item of dJson.data || []) {
+        const title = item.title?.trim();
+        const artist = item.artist?.name?.trim();
+        if (!title || !artist) continue;
+        const titleNorm = normalize(title);
+        const artistNorm = normalize(artist);
+        if (!titleNorm.includes(qNorm) && !artistNorm.includes(qNorm)) {
+          continue;
+        }
+        const key = `${titleNorm}::${artistNorm}`;
+        map.set(key, {
+          trackName: title,
+          artistName: artist,
+          collectionName: item.album?.title,
+          artworkUrl: item.album?.cover_xl || item.album?.cover_big,
+          duration: item.duration,
+          deezerRank: item.rank || 0,
+        });
+      }
+    }
+
+    // 2. Apple Music/iTunes live search — catches brand-new viral #1 hits
+    if (appleRes.ok) {
+      const aJson = (await appleRes.json()) as {
+        results?: Array<{
+          trackName?: string;
+          artistName?: string;
+          collectionName?: string;
+          artworkUrl100?: string;
+          trackTimeMillis?: number;
+        }>;
+      };
+      const items = (aJson.results || []).filter(
+        (r) => r.trackName && r.artistName
+      );
+      const enriched = await Promise.all(
+        items.map(async (item, idx) => ({
+          item,
+          idx,
+          deezerRank: await fetchDeezerRank(
+            item.trackName || "",
+            item.artistName || ""
+          ),
+        }))
+      );
+
+      for (const { item, idx, deezerRank } of enriched) {
+        const title = item.trackName!.trim();
+        const artist = item.artistName!.trim();
+        const key = `${normalize(title)}::${normalize(artist)}`;
+        const existing = map.get(key);
+        const candidate: PopularCandidate = {
+          trackName: title,
+          artistName: artist,
+          collectionName: item.collectionName || existing?.collectionName,
+          artworkUrl:
+            item.artworkUrl100?.replace(/\/\d+x\d+bb\./i, "/600x600bb.") ||
+            existing?.artworkUrl,
+          duration: item.trackTimeMillis
+            ? Math.round(item.trackTimeMillis / 1000)
+            : existing?.duration,
+          deezerRank: Math.max(deezerRank, existing?.deezerRank || 0),
+          isAppleTopOne: idx === 0 || existing?.isAppleTopOne,
+        };
+        map.set(key, candidate);
+      }
+    }
+
+    // Sort purely by global streaming popularity + Apple #1 viral boost
+    return Array.from(map.values())
+      .sort((a, b) => {
+        const scoreA = a.deezerRank + (a.isAppleTopOne ? 600000 : 0);
+        const scoreB = b.deezerRank + (b.isAppleTopOne ? 600000 : 0);
+        return scoreB - scoreA;
+      })
+      .slice(0, 6);
   } catch {
     return [];
   }
@@ -87,9 +170,8 @@ function rankTracks(
   tracks: Track[],
   artists: ArtistSummary[],
   rawQuery: string,
-  popularMatches: ApplePopularSong[]
+  popularMatches: PopularCandidate[]
 ): Track[] {
-  const qNorm = normalize(rawQuery);
   const queryWantsSpam = SPAM_RE.test(rawQuery);
   const topArtistName = artists[0]?.name ? normalize(artists[0].name) : "";
   const matchedArtistNames = new Set(
@@ -103,13 +185,12 @@ function rankTracks(
       let score = 0;
 
       // Light base YouTube Music order (tie-breaker only)
-      score += Math.max(0, 20 - idx * 2);
+      score += Math.max(0, 15 - idx);
 
-      // Strong boost for Apple #1 live viral hit + Deezer real global streaming popularity (0-1,000,000)
-      for (let pIdx = 0; pIdx < popularMatches.length; pIdx++) {
-        const pop = popularMatches[pIdx];
-        const popTitle = normalize(pop.trackName || "");
-        const popArtist = normalize(pop.artistName || "");
+      // Pure global streaming popularity (Deezer rank 0-1,000,000) + Apple #1 live viral boost
+      for (const pop of popularMatches) {
+        const popTitle = normalize(pop.trackName);
+        const popArtist = normalize(pop.artistName);
         if (!popTitle || !popArtist) continue;
 
         const titleMatches =
@@ -122,30 +203,21 @@ function rankTracks(
           popArtist.includes(artistNorm);
 
         if (titleMatches && artistMatches) {
-          const streamScore = Math.round((pop.deezerRank || 0) / 2000);
-          const trendingBoost = pIdx === 0 ? 200 : 0;
-          score += streamScore + trendingBoost;
+          const streamScore = Math.round(pop.deezerRank / 1500);
+          const viralBoost = pop.isAppleTopOne ? 350 : 0;
+          score += streamScore + viralBoost;
           break;
         }
       }
 
-      // Minimal title tie-breaker (never lets obscure exact-word matches beat popular songs)
-      if (titleNorm === qNorm) {
-        score += 2;
-      } else if (titleNorm.startsWith(qNorm)) {
-        score += 2;
-      } else if (titleNorm.includes(qNorm)) {
-        score += 1;
-      }
-
       // Boost tracks by the top matching artist(s) & verified album releases
       if (topArtistName && artistNorm === topArtistName) {
-        score += 30;
+        score += 25;
       } else if (matchedArtistNames.has(artistNorm)) {
-        score += 15;
+        score += 12;
       }
       if (track.albumId && !track.albumId.startsWith("UC")) {
-        score += 8;
+        score += 5;
       }
 
       // Penalize obvious spam unless explicitly searched
@@ -171,17 +243,16 @@ export async function GET(req: NextRequest) {
   try {
     const [data, popularMatches] = await Promise.all([
       searchAll(q),
-      fetchApplePopularMatches(q),
+      fetchPopularCandidates(q),
     ]);
 
     let mergedTracks = [...(data.tracks || [])];
 
-    // Ensure the top 5 popular Apple Music/iTunes matches are present in the results
-    // (e.g. for "drag", includes both #1 "Drag Path - twenty one pilots" and #5 "Drag Me Down - One Direction")
-    const topPopular = popularMatches.slice(0, 5);
+    // Ensure the top 6 most-streamed / viral matches are present in the results
+    const topPopular = popularMatches.slice(0, 6);
     const missingPopular = topPopular.filter((pop) => {
-      const popTitle = normalize(pop.trackName || "");
-      const popArtist = normalize(pop.artistName || "");
+      const popTitle = normalize(pop.trackName);
+      const popArtist = normalize(pop.artistName);
       return !mergedTracks.some((t) => {
         const tTitle = normalize(t.title);
         const tArtist = normalize(t.artist);
@@ -211,12 +282,8 @@ export async function GET(req: NextRequest) {
               title: pop.trackName || match.title,
               artist: pop.artistName || match.artist,
               album: pop.collectionName || match.album,
-              artwork:
-                pop.artworkUrl100?.replace(/\/\d+x\d+bb\./i, "/600x600bb.") ||
-                match.artwork,
-              duration: pop.trackTimeMillis
-                ? Math.round(pop.trackTimeMillis / 1000)
-                : match.duration,
+              artwork: pop.artworkUrl || match.artwork,
+              duration: pop.duration || match.duration,
             };
           } catch {
             return null;
