@@ -19,6 +19,21 @@ interface ApplePopularSong {
   collectionName?: string;
   artworkUrl100?: string;
   trackTimeMillis?: number;
+  deezerRank?: number;
+}
+
+async function fetchDeezerRank(title: string, artist: string): Promise<number> {
+  try {
+    const res = await fetch(
+      `https://api.deezer.com/search/track?q=${encodeURIComponent(`${title} ${artist}`)}&limit=1`,
+      { next: { revalidate: 600 } }
+    );
+    if (!res.ok) return 0;
+    const json = (await res.json()) as { data?: Array<{ rank?: number }> };
+    return json.data?.[0]?.rank || 0;
+  } catch {
+    return 0;
+  }
 }
 
 async function fetchApplePopularMatches(
@@ -26,12 +41,24 @@ async function fetchApplePopularMatches(
 ): Promise<ApplePopularSong[]> {
   try {
     const res = await fetch(
-      `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=5`,
+      `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=6`,
       { next: { revalidate: 300 } }
     );
     if (!res.ok) return [];
     const json = (await res.json()) as { results?: ApplePopularSong[] };
-    return (json.results || []).filter((r) => r.trackName && r.artistName);
+    const items = (json.results || []).filter(
+      (r) => r.trackName && r.artistName
+    );
+    const enriched = await Promise.all(
+      items.map(async (item) => ({
+        ...item,
+        deezerRank: await fetchDeezerRank(
+          item.trackName || "",
+          item.artistName || ""
+        ),
+      }))
+    );
+    return enriched;
   } catch {
     return [];
   }
@@ -77,7 +104,12 @@ function rankTracks(
           popArtist.includes(artistNorm);
 
         if (titleMatches && artistMatches) {
-          score += Math.max(60, 220 - pIdx * 40);
+          // Combine live Apple #1 trending boost + real Deezer global streaming popularity (0-1,000,000)
+          // so #1 viral hits (e.g. Drag Path) + mega-streamed songs (One Direction, Rob Zombie)
+          // always beat obscure exact-word matches (e.g. Silverada rank=21,000)
+          const streamScore = Math.round((pop.deezerRank || 0) / 4500);
+          const trendingBoost = pIdx === 0 ? 150 : Math.max(15, 55 - pIdx * 10);
+          score += streamScore + trendingBoost;
           break;
         }
       }
