@@ -129,8 +129,9 @@ export async function GET(req: NextRequest) {
 
     let mergedTracks = [...(data.tracks || [])];
 
-    // Ensure the top 3 popular Apple Music/iTunes matches are present in the results
-    const topPopular = popularMatches.slice(0, 3);
+    // Ensure the top 5 popular Apple Music/iTunes matches are present in the results
+    // (e.g. for "drag", includes both #1 "Drag Path - twenty one pilots" and #5 "Drag Me Down - One Direction")
+    const topPopular = popularMatches.slice(0, 5);
     const missingPopular = topPopular.filter((pop) => {
       const popTitle = normalize(pop.trackName || "");
       const popArtist = normalize(pop.artistName || "");
@@ -190,8 +191,39 @@ export async function GET(req: NextRequest) {
       popularMatches
     );
 
+    // Surface artists of the top 2 ranked songs in the Artists row (just like Spotify)
+    const existingArtists = data.artists || [];
+    const existingArtistNames = new Set(
+      existingArtists.map((a) => normalize(a.name))
+    );
+    const topSongArtistsToAdd: ArtistSummary[] = [];
+    const addedNames = new Set<string>();
+
+    for (const track of rankedTracks.slice(0, 4)) {
+      if (topSongArtistsToAdd.length >= 2) break;
+      const artistName = (track.artist || "").trim();
+      const normName = normalize(artistName);
+      if (
+        !artistName ||
+        !track.artistId ||
+        existingArtistNames.has(normName) ||
+        addedNames.has(normName)
+      ) {
+        continue;
+      }
+      addedNames.add(normName);
+      topSongArtistsToAdd.push({
+        artistId: track.artistId,
+        name: artistName,
+        artwork: track.artwork,
+      });
+    }
+
+    const mergedArtists = [...topSongArtistsToAdd, ...existingArtists];
+
     return NextResponse.json({
       ...data,
+      artists: mergedArtists,
       tracks: rankedTracks,
     });
   } catch (err) {
