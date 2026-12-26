@@ -83,11 +83,10 @@ function rankTracks(
       const artistNorm = normalize(track.artist);
       let score = 0;
 
-      // Base YouTube Music order
-      score += Math.max(0, 50 - idx * 4);
+      // Light base YouTube Music order (tie-breaker only)
+      score += Math.max(0, 20 - idx * 2);
 
-      // Strong boost for Apple Music/iTunes live top popular songs matching this query
-      // (e.g. "drag" -> "Drag Path - twenty one pilots", "end" -> "End of the World", "End of Beginning")
+      // Strong boost for Apple #1 live viral hit + Deezer real global streaming popularity (0-1,000,000)
       for (let pIdx = 0; pIdx < popularMatches.length; pIdx++) {
         const pop = popularMatches[pIdx];
         const popTitle = normalize(pop.trackName || "");
@@ -104,23 +103,20 @@ function rankTracks(
           popArtist.includes(artistNorm);
 
         if (titleMatches && artistMatches) {
-          // Combine live Apple #1 trending boost + real Deezer global streaming popularity (0-1,000,000)
-          // so #1 viral hits (e.g. Drag Path) + mega-streamed songs (One Direction, Rob Zombie)
-          // always beat obscure exact-word matches (e.g. Silverada rank=21,000)
-          const streamScore = Math.round((pop.deezerRank || 0) / 4500);
-          const trendingBoost = pIdx === 0 ? 150 : Math.max(15, 55 - pIdx * 10);
+          const streamScore = Math.round((pop.deezerRank || 0) / 2000);
+          const trendingBoost = pIdx === 0 ? 200 : 0;
           score += streamScore + trendingBoost;
           break;
         }
       }
 
-      // Light title relevance (never let an obscure exact-word match beat #1 popular hit)
+      // Minimal title tie-breaker (never lets obscure exact-word matches beat popular songs)
       if (titleNorm === qNorm) {
-        score += 10;
+        score += 2;
       } else if (titleNorm.startsWith(qNorm)) {
-        score += 8;
+        score += 2;
       } else if (titleNorm.includes(qNorm)) {
-        score += 4;
+        score += 1;
       }
 
       // Boost tracks by the top matching artist(s) & verified album releases
