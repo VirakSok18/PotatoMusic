@@ -1176,7 +1176,7 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
                           handleCollectionCardClick(heroCollection);
                         }
                       }}
-                      className={`group relative flex h-[150px] cursor-pointer items-stretch overflow-hidden rounded-2xl text-left transition-all duration-200 lg:col-span-4 lg:h-[180px] ${
+                      className={`group relative flex min-h-[150px] cursor-pointer items-stretch overflow-hidden rounded-2xl text-left transition-all duration-200 lg:col-span-4 lg:h-full lg:min-h-[180px] ${
                         isHeroCurrent
                           ? "bg-white/[0.11]"
                           : "bg-white/[0.045] hover:bg-white/[0.085]"
