@@ -181,9 +181,13 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    // Only use Apple Music/iTunes popularity injection for short song/artist queries (1-2 words like "drag", "end").
+    // Descriptive queries like "one piece anime opening" work much better directly on YouTube Music
+    // because real anime OPs don't put "anime opening" in their official song titles (only fake/cover albums do).
+    const isShortQuery = q.split(/\s+/).length <= 2;
     const [data, popularMatches] = await Promise.all([
       searchAll(q),
-      fetchApplePopularMatches(q),
+      isShortQuery ? fetchApplePopularMatches(q) : Promise.resolve([]),
     ]);
 
     let mergedTracks = [...(data.tracks || [])];
