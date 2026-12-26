@@ -319,7 +319,7 @@ export function VinylPlayer() {
           {syncedLyrics.length > 0 && (
             <div
               className={`pointer-events-none absolute inset-x-0 z-10 flex justify-center px-5 sm:px-6 ${
-                isCompact && !isMobile ? "bottom-10" : "bottom-6 sm:bottom-11"
+                isCompact && !isMobile ? "bottom-16" : "bottom-6 sm:bottom-11"
               }`}
             >
               <div
