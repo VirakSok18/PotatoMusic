@@ -296,7 +296,7 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
     const usedArtwork = new Set<string>();
 
     for (const item of sorted) {
-      if (deduped.length >= 7) break;
+      if (deduped.length >= 8) break;
       const artistKey =
         item.kind === "artist"
           ? item.title.toLowerCase()
@@ -1152,164 +1152,80 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
             </div>
           </header>
 
-          {/* Top Quick-Picks Bento: Saved Playlists & Artists */}
-          {heroCollection && (
+          {/* Top Quick-Picks: Crisp 4x2 Art-Fade Grid */}
+          {quickCollections.length > 0 && (
             <section>
-              <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12">
-                {/* Left: Full-bleed Spotlight Playlist/Mix Card */}
-                {(() => {
-                  const isHeroCurrent = Boolean(
+              <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3.5">
+                {quickCollections.map((col) => {
+                  const isCurrent = Boolean(
                     currentTrack &&
-                      heroCollection.tracks.some(
-                        (t) => t.videoId === currentTrack.videoId
-                      )
+                      col.tracks.some((t) => t.videoId === currentTrack.videoId)
                   );
                   return (
                     <div
+                      key={col.id}
                       role="button"
                       tabIndex={0}
-                      onMouseEnter={() => warmCollectionArtist(heroCollection)}
-                      onClick={() => handleCollectionCardClick(heroCollection)}
+                      onMouseEnter={() => warmCollectionArtist(col)}
+                      onClick={() => handleCollectionCardClick(col)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
-                          handleCollectionCardClick(heroCollection);
+                          handleCollectionCardClick(col);
                         }
                       }}
-                      className="group relative flex min-h-[145px] cursor-pointer items-center gap-4 overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4 text-left transition-colors hover:border-white/[0.16] lg:col-span-4 lg:min-h-[180px] lg:gap-5 lg:p-5"
+                      className={`group relative flex h-full min-h-[60px] cursor-pointer items-center overflow-hidden rounded-xl pr-2 text-left transition-all duration-200 lg:min-h-[83px] lg:rounded-2xl lg:pr-3 ${
+                        isCurrent
+                          ? "bg-white/[0.11]"
+                          : "bg-white/[0.045] hover:bg-white/[0.09]"
+                      }`}
                     >
-                      {/* Blurred ambient backdrop */}
-                      <img
-                        src={heroCollection.artwork}
-                        alt=""
-                        aria-hidden="true"
-                        referrerPolicy="no-referrer"
-                        className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-35 blur-2xl transition-opacity duration-500 group-hover:opacity-50"
-                      />
-                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/65 via-black/55 to-black/75" />
-
-                      {/* Full uncropped 1:1 square artwork */}
-                      <div className="relative z-10 h-28 w-28 shrink-0 overflow-hidden rounded-xl bg-white/[0.06] shadow-2xl ring-1 ring-white/15 lg:h-32 lg:w-32">
+                      {/* Sleek flush-left art-fade cover */}
+                      <div className="relative h-full w-14 shrink-0 overflow-hidden lg:w-24">
                         <img
-                          src={heroCollection.artwork}
-                          alt={heroCollection.title}
+                          src={col.artwork}
+                          alt={col.title}
+                          loading="lazy"
                           referrerPolicy="no-referrer"
-                          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                         />
+                        <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[#141418] to-transparent" />
                       </div>
 
-                      <div className="relative z-10 flex min-w-0 flex-1 flex-col justify-between self-stretch py-1">
-                        <div className="min-w-0">
-                          <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.14em] text-white/60">
-                            {heroCollection.kind}
-                          </span>
-                          <p
-                            className={`line-clamp-2 text-lg font-bold leading-snug lg:text-xl ${
-                              isHeroCurrent ? "text-[#38bdf8]" : "text-white"
-                            }`}
-                          >
-                            {heroCollection.title}
-                          </p>
-                          <p className="mt-1 truncate text-xs text-white/50">
-                            {heroCollection.subtitle}
-                          </p>
-                        </div>
-
-                        <div className="mt-3 flex items-center justify-end">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleCollectionPlay(heroCollection);
-                            }}
-                            aria-label={`Play ${heroCollection.title}`}
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#38bdf8] text-[#07131a] shadow-lg transition-transform duration-200 hover:scale-110"
-                          >
-                            {isHeroCurrent && isPlaying ? (
-                              <Pause className="h-4 w-4 fill-current" />
-                            ) : (
-                              <Play className="ml-0.5 h-4 w-4 fill-current" />
-                            )}
-                          </button>
-                        </div>
+                      <div className="min-w-0 flex-1 pl-3 pr-1">
+                        <span className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-white/40">
+                          {col.kind}
+                        </span>
+                        <p
+                          className={`truncate text-sm font-semibold leading-snug ${
+                            isCurrent ? "text-[#38bdf8]" : "text-white"
+                          }`}
+                        >
+                          {col.title}
+                        </p>
                       </div>
+
+                      {isCurrent ? (
+                        <EqualizerBars
+                          playing={isPlaying}
+                          className="shrink-0"
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleCollectionPlay(col);
+                          }}
+                          aria-label={`Play ${col.title}`}
+                          className="flex h-8 w-8 shrink-0 translate-x-1 items-center justify-center rounded-full bg-[#38bdf8] text-[#07131a] opacity-0 shadow-md transition-all duration-200 hover:scale-110 group-hover:translate-x-0 group-hover:opacity-100"
+                        >
+                          <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
+                        </button>
+                      )}
                     </div>
                   );
-                })()}
-
-                {/* Right: 2x3 Compact Art-Fade Bento Tiles */}
-                <div className="grid grid-cols-2 gap-2.5 lg:col-span-8 lg:grid-cols-2 lg:gap-3.5 xl:grid-cols-3 xl:grid-rows-2">
-                  {sideCollections.map((col) => {
-                    const isCurrent = Boolean(
-                      currentTrack &&
-                        col.tracks.some((t) => t.videoId === currentTrack.videoId)
-                    );
-                    return (
-                      <div
-                        key={col.id}
-                        role="button"
-                        tabIndex={0}
-                        onMouseEnter={() => warmCollectionArtist(col)}
-                        onClick={() => handleCollectionCardClick(col)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            handleCollectionCardClick(col);
-                          }
-                        }}
-                        className={`group relative flex h-full min-h-[60px] cursor-pointer items-center overflow-hidden rounded-xl pr-2 text-left transition-all duration-200 lg:min-h-[83px] lg:rounded-2xl lg:pr-3 ${
-                          isCurrent
-                            ? "bg-white/[0.11]"
-                            : "bg-white/[0.045] hover:bg-white/[0.09]"
-                        }`}
-                      >
-                        {/* Sleek flush-left art-fade cover */}
-                        <div className="relative h-full w-14 shrink-0 overflow-hidden lg:w-24">
-                          <img
-                            src={col.artwork}
-                            alt={col.title}
-                            loading="lazy"
-                            referrerPolicy="no-referrer"
-                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                          />
-                          <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[#141418] to-transparent" />
-                        </div>
-
-                        <div className="min-w-0 flex-1 pl-3 pr-1">
-                          <span className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-white/40">
-                            {col.kind}
-                          </span>
-                          <p
-                            className={`truncate text-sm font-semibold leading-snug ${
-                              isCurrent ? "text-[#38bdf8]" : "text-white"
-                            }`}
-                          >
-                            {col.title}
-                          </p>
-                        </div>
-
-                        {isCurrent ? (
-                          <EqualizerBars
-                            playing={isPlaying}
-                            className="shrink-0"
-                          />
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleCollectionPlay(col);
-                            }}
-                            aria-label={`Play ${col.title}`}
-                            className="flex h-8 w-8 shrink-0 translate-x-1 items-center justify-center rounded-full bg-[#38bdf8] text-[#07131a] opacity-0 shadow-md transition-all duration-200 hover:scale-110 group-hover:translate-x-0 group-hover:opacity-100"
-                          >
-                            <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+                })}
               </div>
             </section>
           )}
