@@ -431,32 +431,133 @@ export async function getRadioTracks(
   return results;
 }
 
-const HOME_SHELF_DEFS = [
+interface HomeShelfDef {
+  id: string;
+  title: string;
+  subtitle: string;
+  deezerGenreId?: number;
+  query: string;
+}
+
+const HOME_SHELF_DEFS: HomeShelfDef[] = [
   {
     id: "top-hits",
     title: "Top Hits",
-    subtitle: "Global chart favorites",
-    query: "top pop hits 2025",
+    subtitle: "Live global chart right now",
+    deezerGenreId: 0,
+    query: "global top hits 2026",
+  },
+  {
+    id: "pop",
+    title: "Pop",
+    subtitle: "Top Pop chart right now",
+    deezerGenreId: 132,
+    query: "top pop songs 2026",
   },
   {
     id: "kpop",
-    title: "K-Pop Vinyl",
-    subtitle: "Fresh Korean pop & R&B",
-    query: "kpop top songs 2025",
+    title: "K-Pop",
+    subtitle: "Top K-Pop hits right now",
+    query: "kpop top chart songs 2026",
   },
   {
-    id: "anime-ost",
-    title: "Anime & J-Pop",
-    subtitle: "Openings, endings & soundtracks",
-    query: "popular anime opening songs",
+    id: "hiphop",
+    title: "Hip-Hop",
+    subtitle: "Top Hip-Hop & Rap chart right now",
+    deezerGenreId: 116,
+    query: "top hip hop rap songs 2026",
   },
   {
-    id: "chill-lofi",
-    title: "Late Night Chill",
-    subtitle: "Lo-fi, indie & smooth R&B",
-    query: "chill rnb indie late night",
+    id: "anime",
+    title: "Anime OST",
+    subtitle: "Most popular anime openings & soundtracks",
+    query: "most popular anime opening songs",
+  },
+  {
+    id: "rnb",
+    title: "R&B",
+    subtitle: "Top R&B chart right now",
+    deezerGenreId: 165,
+    query: "top rnb songs 2026",
+  },
+  {
+    id: "lofi",
+    title: "Lo-Fi & Chill",
+    subtitle: "Top Lo-Fi & chill beats right now",
+    query: "lofi chill beats study",
+  },
+  {
+    id: "indie",
+    title: "Indie",
+    subtitle: "Top Indie & Alternative chart right now",
+    deezerGenreId: 85,
+    query: "top indie alternative songs 2026",
+  },
+  {
+    id: "edm",
+    title: "Electronic",
+    subtitle: "Top Electronic & Dance chart right now",
+    deezerGenreId: 106,
+    query: "top electronic dance songs 2026",
   },
 ];
+
+interface DeezerChartTrack {
+  title?: string;
+  duration?: number;
+  artist?: { name?: string };
+  album?: { title?: string; cover_xl?: string; cover_big?: string };
+}
+
+async function fetchRealChartTracks(
+  deezerGenreId: number,
+  limit = 10
+): Promise<Track[]> {
+  const res = await fetch(
+    `https://api.deezer.com/chart/${deezerGenreId}/tracks?limit=${limit + 4}`,
+    { next: { revalidate: 1800 } }
+  );
+  if (!res.ok) return [];
+  const json = (await res.json()) as { data?: DeezerChartTrack[] };
+  const chartItems = (json.data || []).slice(0, limit);
+  if (chartItems.length === 0) return [];
+
+  const resolved = await Promise.all(
+    chartItems.map(async (item): Promise<Track | null> => {
+      const title = item.title?.trim();
+      const artist = item.artist?.name?.trim();
+      if (!title || !artist) return null;
+      try {
+        const matches = await searchTracks(`${title} ${artist}`, 3);
+        const match = matches[0];
+        if (!match) return null;
+        return {
+          ...match,
+          title,
+          artist,
+          album: item.album?.title || match.album,
+          artwork:
+            item.album?.cover_xl ||
+            item.album?.cover_big ||
+            match.artwork,
+          duration: item.duration || match.duration,
+        };
+      } catch {
+        return null;
+      }
+    })
+  );
+
+  const seen = new Set<string>();
+  const unique: Track[] = [];
+  for (const t of resolved) {
+    if (t && !seen.has(t.videoId)) {
+      seen.add(t.videoId);
+      unique.push(t);
+    }
+  }
+  return unique;
+}
 
 let cachedShelves: { data: MusicShelf[]; expiresAt: number } | null = null;
 
@@ -468,10 +569,16 @@ export async function getHomeShelves(): Promise<MusicShelf[]> {
   const shelves = await Promise.all(
     HOME_SHELF_DEFS.map(async (def) => {
       try {
-        const rawTracks = await searchTracks(def.query, 16);
-        const tracks = rawTracks
-          .filter((t) => t.duration === 0 || t.duration <= 600)
-          .slice(0, 10);
+        let tracks: Track[] = [];
+        if (def.deezerGenreId !== undefined) {
+          tracks = await fetchRealChartTracks(def.deezerGenreId, 10);
+        }
+        if (tracks.length < 5) {
+          const rawTracks = await searchTracks(def.query, 14);
+          tracks = rawTracks
+            .filter((t) => t.duration === 0 || t.duration <= 600)
+            .slice(0, 10);
+        }
         return {
           id: def.id,
           title: def.title,
@@ -493,7 +600,7 @@ export async function getHomeShelves(): Promise<MusicShelf[]> {
   if (nonEmpty.length > 0) {
     cachedShelves = {
       data: nonEmpty,
-      expiresAt: Date.now() + 1000 * 60 * 15,
+      expiresAt: Date.now() + 1000 * 60 * 30,
     };
   }
   return nonEmpty;

@@ -1246,38 +1246,44 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
             </section>
           )}
 
-          {/* Shelves */}
-          {initialShelves.map((shelf) => (
-            <section key={shelf.id}>
-              <div className="mb-5 flex items-end justify-between gap-3">
-                <div>
-                  <h2 className="text-2xl font-bold tracking-tight text-white">
-                    {shelf.title}
-                  </h2>
-                  <p className="mt-0.5 hidden text-sm text-[#9aa6bc] sm:block">
-                    {shelf.subtitle}
-                  </p>
+          {/* Live Ranked Chart Shelves (Top Hits + All Explore Categories) */}
+          {initialShelves.map((shelf) => {
+            const seeMoreHref =
+              shelf.id === "top-hits"
+                ? "/explore"
+                : `/explore?mood=${encodeURIComponent(shelf.id)}`;
+            return (
+              <section key={shelf.id}>
+                <div className="mb-5 flex items-end justify-between gap-3">
+                  <div>
+                    <h2 className="text-2xl font-bold tracking-tight text-white">
+                      {shelf.title}
+                    </h2>
+                    <p className="mt-0.5 hidden text-sm text-[#9aa6bc] sm:block">
+                      {shelf.subtitle}
+                    </p>
+                  </div>
+                  <Link
+                    href={seeMoreHref}
+                    className="inline-flex h-8 items-center gap-1 rounded-full bg-white/[0.07] px-3.5 text-xs font-semibold text-white/85 transition-colors hover:bg-white/[0.14] hover:text-white"
+                  >
+                    <span>See More</span>
+                    <ChevronRight className="h-3.5 w-3.5 text-[#38bdf8]" />
+                  </Link>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => playAll(shelf.tracks, false)}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/[0.07] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-white/[0.14]"
-                >
-                  <Play className="h-3 w-3 fill-current text-[#38bdf8]" />
-                  <span>Play All</span>
-                </button>
-              </div>
-              <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                {shelf.tracks.slice(0, 10).map((track) => (
-                  <VinylCard
-                    key={track.videoId}
-                    track={track}
-                    queue={shelf.tracks}
-                  />
-                ))}
-              </div>
-            </section>
-          ))}
+                <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                  {shelf.tracks.slice(0, 10).map((track, idx) => (
+                    <div key={track.videoId} className="relative">
+                      <span className="pointer-events-none absolute left-2 top-2 z-10 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white backdrop-blur-md">
+                        #{idx + 1}
+                      </span>
+                      <VinylCard track={track} queue={shelf.tracks} />
+                    </div>
+                  ))}
+                </div>
+              </section>
+            );
+          })}
         </div>
       )}
     </div>
