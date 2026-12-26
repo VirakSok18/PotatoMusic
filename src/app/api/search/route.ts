@@ -22,6 +22,25 @@ interface ApplePopularSong {
   deezerRank?: number;
 }
 
+async function fetchArtistProfilePicture(
+  artistName: string
+): Promise<string | undefined> {
+  try {
+    const res = await fetch(
+      `https://api.deezer.com/search/artist?q=${encodeURIComponent(artistName)}&limit=1`,
+      { next: { revalidate: 3600 } }
+    );
+    if (!res.ok) return undefined;
+    const json = (await res.json()) as {
+      data?: Array<{ picture_xl?: string; picture_big?: string }>;
+    };
+    const match = json.data?.[0];
+    return match?.picture_xl || match?.picture_big || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function fetchDeezerRank(title: string, artist: string): Promise<number> {
   try {
     const res = await fetch(
@@ -219,16 +238,20 @@ export async function GET(req: NextRequest) {
       popularMatches
     );
 
-    // Surface artists of the top 2 ranked songs in the Artists row (just like Spotify)
+    // Surface artists of the top 2 ranked songs in the Artists row with their real profile photos
     const existingArtists = data.artists || [];
     const existingArtistNames = new Set(
       existingArtists.map((a) => normalize(a.name))
     );
-    const topSongArtistsToAdd: ArtistSummary[] = [];
+    const candidateArtists: Array<{
+      artistId: string;
+      name: string;
+      fallbackArtwork: string;
+    }> = [];
     const addedNames = new Set<string>();
 
     for (const track of rankedTracks.slice(0, 4)) {
-      if (topSongArtistsToAdd.length >= 2) break;
+      if (candidateArtists.length >= 2) break;
       const artistName = (track.artist || "").trim();
       const normName = normalize(artistName);
       if (
@@ -240,12 +263,21 @@ export async function GET(req: NextRequest) {
         continue;
       }
       addedNames.add(normName);
-      topSongArtistsToAdd.push({
+      candidateArtists.push({
         artistId: track.artistId,
         name: artistName,
-        artwork: track.artwork,
+        fallbackArtwork: track.artwork,
       });
     }
+
+    const topSongArtistsToAdd: ArtistSummary[] = await Promise.all(
+      candidateArtists.map(async (c) => ({
+        artistId: c.artistId,
+        name: c.name,
+        artwork:
+          (await fetchArtistProfilePicture(c.name)) || c.fallbackArtwork,
+      }))
+    );
 
     const mergedArtists = [...topSongArtistsToAdd, ...existingArtists];
 
