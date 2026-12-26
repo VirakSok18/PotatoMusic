@@ -6,7 +6,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Disc3,
-  Heart,
   ListMusic,
   Loader2,
   Mic2,
@@ -15,7 +14,6 @@ import {
   Radio,
   Search,
   Shuffle,
-  TrendingUp,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -950,7 +948,7 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
               {/* Live Quick Search with Dropdown */}
               <div
                 ref={quickBoxRef}
-                className="relative flex-1 sm:w-72 md:w-80"
+                className="relative flex-1 sm:w-80 md:w-96"
               >
                 <form
                   onSubmit={(e) => {
@@ -994,7 +992,7 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
 
                 {/* Live Search Popover */}
                 {quickOpen && quickQuery.trim().length > 0 && (
-                  <div className="absolute right-0 top-11 z-50 w-full min-w-[300px] overflow-hidden rounded-2xl border border-white/[0.12] bg-[#121217]/95 shadow-2xl backdrop-blur-2xl sm:w-[360px]">
+                  <div className="absolute inset-x-0 top-11 z-50 w-full overflow-hidden rounded-2xl border border-white/[0.12] bg-[#121217]/95 shadow-2xl backdrop-blur-2xl">
                     {quickLoading &&
                     quickTracks.length === 0 &&
                     quickArtists.length === 0 ? (
@@ -1122,25 +1120,6 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
                 <Radio className="h-3.5 w-3.5 text-[#38bdf8]" />
                 <span>Play Radio</span>
               </button>
-
-              {likedTracks.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => playAll(likedTracks, true)}
-                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-white/[0.1] bg-white/[0.04] px-3.5 text-xs font-semibold text-white/85 transition-all hover:border-rose-400/40 hover:bg-rose-500/15 hover:text-rose-300"
-                >
-                  <Heart className="h-3.5 w-3.5 text-rose-400" />
-                  <span>Liked Mix</span>
-                </button>
-              )}
-
-              <Link
-                href="/chart/top-hits"
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-white/[0.1] bg-white/[0.04] px-3.5 text-xs font-semibold text-white/85 transition-all hover:border-white/25 hover:bg-white/[0.1] hover:text-white"
-              >
-                <TrendingUp className="h-3.5 w-3.5 text-amber-400" />
-                <span>Top Charts</span>
-              </Link>
             </div>
           </header>
 
