@@ -296,6 +296,7 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
     const sorted = items.sort((a, b) => b.score - a.score);
     const deduped: QuickCollection[] = [];
     const usedArtists = new Set<string>();
+    const usedArtistIds = new Set<string>();
     const usedArtwork = new Set<string>();
 
     for (const item of sorted) {
@@ -306,14 +307,19 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
           : item.kind === "album"
             ? item.subtitle.toLowerCase()
             : "";
+      const resolvedArt =
+        (item.kind === "artist" && artistAvatars[item.title.toLowerCase()]) ||
+        item.artwork;
       if (artistKey && usedArtists.has(artistKey)) continue;
-      if (item.artwork && usedArtwork.has(item.artwork)) continue;
+      if (item.artistId && usedArtistIds.has(item.artistId)) continue;
+      if (resolvedArt && usedArtwork.has(resolvedArt)) continue;
       if (artistKey) usedArtists.add(artistKey);
-      if (item.artwork) usedArtwork.add(item.artwork);
+      if (item.artistId) usedArtistIds.add(item.artistId);
+      if (resolvedArt) usedArtwork.add(resolvedArt);
       deduped.push(item);
     }
     return deduped;
-  }, [likedTracks, playlists, recentTracks, mixClicks]);
+  }, [likedTracks, playlists, recentTracks, mixClicks, artistAvatars]);
 
   const heroCollection = quickCollections[0] || null;
   const sideCollections = quickCollections.slice(1, 7);

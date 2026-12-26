@@ -2,6 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 
 const avatarCache = new Map<string, { url: string | null; expiresAt: number }>();
 
+function normalizeName(str: string): string {
+  return str
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 async function lookupArtistAvatar(name: string): Promise<string | null> {
   const key = name.trim().toLowerCase();
   if (!key) return null;
@@ -12,14 +20,19 @@ async function lookupArtistAvatar(name: string): Promise<string | null> {
 
   try {
     const res = await fetch(
-      `https://api.deezer.com/search/artist?q=${encodeURIComponent(name)}&limit=1`,
+      `https://api.deezer.com/search/artist?q=${encodeURIComponent(name)}&limit=5`,
       { next: { revalidate: 86400 } }
     );
     if (!res.ok) return null;
     const json = (await res.json()) as {
-      data?: Array<{ picture_xl?: string; picture_big?: string }>;
+      data?: Array<{ name?: string; picture_xl?: string; picture_big?: string }>;
     };
-    const match = json.data?.[0];
+    const targetNorm = normalizeName(name);
+    // Strict match so "Daniel 다니엘" never gets "Daniel Caesar"'s photo
+    const match = (json.data || []).find((a) => {
+      const candidateNorm = normalizeName(a.name || "");
+      return candidateNorm === targetNorm;
+    });
     const url = match?.picture_xl || match?.picture_big || null;
     avatarCache.set(key, {
       url,
