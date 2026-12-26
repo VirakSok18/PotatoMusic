@@ -436,43 +436,56 @@ export interface ChartCategoryDef {
   title: string;
   subtitle: string;
   itunesGenreId?: number;
+  streamCountry?: "us" | "kr" | "jp";
+  streamGenreNames?: string[];
 }
 
 export const CHART_CATEGORIES: ChartCategoryDef[] = [
   {
     id: "top-hits",
     title: "Top Hits",
-    subtitle: "Official live global top songs chart",
+    subtitle: "Official live Apple Music streaming chart",
+    streamCountry: "us",
   },
   {
     id: "pop",
     title: "Pop",
-    subtitle: "Official live Pop chart",
+    subtitle: "Official live Pop streaming & chart ranking",
     itunesGenreId: 14,
+    streamCountry: "us",
+    streamGenreNames: ["Pop"],
   },
   {
     id: "kpop",
     title: "K-Pop",
-    subtitle: "Official live K-Pop chart",
+    subtitle: "Official live K-Pop streaming chart",
     itunesGenreId: 51,
+    streamCountry: "kr",
+    streamGenreNames: ["K-Pop"],
   },
   {
     id: "hiphop",
     title: "Hip-Hop",
-    subtitle: "Official live Hip-Hop & Rap chart",
+    subtitle: "Official live Hip-Hop & Rap streaming chart",
     itunesGenreId: 18,
+    streamCountry: "us",
+    streamGenreNames: ["Hip-Hop/Rap"],
   },
   {
     id: "anime",
     title: "Anime OST",
-    subtitle: "Official live Anime chart",
+    subtitle: "Official live Anime streaming & chart ranking",
     itunesGenreId: 29,
+    streamCountry: "jp",
+    streamGenreNames: ["Anime"],
   },
   {
     id: "rnb",
     title: "R&B",
-    subtitle: "Official live R&B & Soul chart",
+    subtitle: "Official live R&B & Soul streaming chart",
     itunesGenreId: 15,
+    streamCountry: "us",
+    streamGenreNames: ["R&B/Soul"],
   },
   {
     id: "lofi",
@@ -483,14 +496,18 @@ export const CHART_CATEGORIES: ChartCategoryDef[] = [
   {
     id: "indie",
     title: "Indie",
-    subtitle: "Official live Indie & Alternative chart",
+    subtitle: "Official live Indie & Alternative streaming chart",
     itunesGenreId: 20,
+    streamCountry: "us",
+    streamGenreNames: ["Alternative", "Indie Pop", "Indie Rock"],
   },
   {
     id: "edm",
     title: "Electronic",
-    subtitle: "Official live Electronic chart",
+    subtitle: "Official live Electronic & Dance streaming chart",
     itunesGenreId: 7,
+    streamCountry: "us",
+    streamGenreNames: ["Electronic", "Dance"],
   },
 ];
 
@@ -499,6 +516,13 @@ interface AppleRssEntry {
   "im:artist"?: { label?: string };
   "im:collection"?: { "im:name"?: { label?: string } };
   "im:image"?: Array<{ label?: string }>;
+}
+
+interface AppleStreamResult {
+  name?: string;
+  artistName?: string;
+  artworkUrl100?: string;
+  genres?: Array<{ name?: string }>;
 }
 
 interface ParsedChartEntry {
@@ -514,9 +538,43 @@ const appleChartFeedCache = new Map<
   { entries: ParsedChartEntry[]; expiresAt: number }
 >();
 
+const appleStreamCountryCache = new Map<
+  string,
+  { results: AppleStreamResult[]; expiresAt: number }
+>();
+
 function upgradeAppleArtwork(url?: string): string | undefined {
   if (!url) return undefined;
   return url.replace(/\/\d+x\d+bb\./i, "/600x600bb.");
+}
+
+async function fetchAppleStreamFeed(
+  country: "us" | "kr" | "jp"
+): Promise<AppleStreamResult[]> {
+  const cached = appleStreamCountryCache.get(country);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.results;
+  }
+  try {
+    const res = await fetch(
+      `https://rss.marketingtools.apple.com/api/v2/${country}/music/most-played/100/songs.json`,
+      { next: { revalidate: 1800 } }
+    );
+    if (!res.ok) return [];
+    const json = (await res.json()) as {
+      feed?: { results?: AppleStreamResult[] };
+    };
+    const results = json.feed?.results || [];
+    if (results.length > 0) {
+      appleStreamCountryCache.set(country, {
+        results,
+        expiresAt: Date.now() + 1000 * 60 * 30,
+      });
+    }
+    return results;
+  } catch {
+    return [];
+  }
 }
 
 async function fetchAppleChartEntries(
@@ -527,38 +585,77 @@ async function fetchAppleChartEntries(
     return cached.entries;
   }
 
-  const url =
-    def.itunesGenreId !== undefined
-      ? `https://itunes.apple.com/us/rss/topsongs/limit=100/genre=${def.itunesGenreId}/json`
-      : `https://itunes.apple.com/us/rss/topsongs/limit=100/json`;
-
-  const res = await fetch(url, { next: { revalidate: 1800 } });
-  if (!res.ok) return [];
-  const json = (await res.json()) as {
-    feed?: { entry?: AppleRssEntry[] | AppleRssEntry };
-  };
-  const rawEntries = json.feed?.entry;
-  const list = Array.isArray(rawEntries)
-    ? rawEntries
-    : rawEntries
-      ? [rawEntries]
-      : [];
-
   const entries: ParsedChartEntry[] = [];
-  for (let i = 0; i < list.length; i++) {
-    const item = list[i];
-    const title = item["im:name"]?.label?.trim();
-    const artist = item["im:artist"]?.label?.trim();
-    if (!title || !artist) continue;
-    const images = item["im:image"] || [];
-    const largestImage = images[images.length - 1]?.label;
+  const seenKeys = new Set<string>();
+
+  const pushEntry = (
+    title?: string,
+    artist?: string,
+    album?: string,
+    artwork?: string
+  ) => {
+    const t = title?.trim();
+    const a = artist?.trim();
+    if (!t || !a) return;
+    const key = `${t.toLowerCase()}::${a.toLowerCase()}`;
+    if (seenKeys.has(key)) return;
+    seenKeys.add(key);
     entries.push({
-      rank: i + 1,
-      title,
-      artist,
-      album: item["im:collection"]?.["im:name"]?.label?.trim() || undefined,
-      artwork: upgradeAppleArtwork(largestImage),
+      rank: entries.length + 1,
+      title: t,
+      artist: a,
+      album: album?.trim() || undefined,
+      artwork: upgradeAppleArtwork(artwork),
     });
+  };
+
+  // 1. Primary: Official Apple Music live streaming chart (most-played)
+  if (def.streamCountry) {
+    const streamResults = await fetchAppleStreamFeed(def.streamCountry);
+    for (const item of streamResults) {
+      if (def.streamGenreNames && def.streamGenreNames.length > 0) {
+        const itemGenres = (item.genres || []).map((g) =>
+          (g.name || "").toLowerCase()
+        );
+        const matchesGenre = def.streamGenreNames.some((g) =>
+          itemGenres.includes(g.toLowerCase())
+        );
+        if (!matchesGenre) continue;
+      }
+      pushEntry(item.name, item.artistName, undefined, item.artworkUrl100);
+    }
+  }
+
+  // 2. Top up to 100 with Official Apple Genre Chart so every category has a full Top 100
+  if (entries.length < 100 && def.itunesGenreId !== undefined) {
+    const url = `https://itunes.apple.com/us/rss/topsongs/limit=100/genre=${def.itunesGenreId}/json`;
+    try {
+      const res = await fetch(url, { next: { revalidate: 1800 } });
+      if (res.ok) {
+        const json = (await res.json()) as {
+          feed?: { entry?: AppleRssEntry[] | AppleRssEntry };
+        };
+        const rawEntries = json.feed?.entry;
+        const list = Array.isArray(rawEntries)
+          ? rawEntries
+          : rawEntries
+            ? [rawEntries]
+            : [];
+        for (const item of list) {
+          if (entries.length >= 100) break;
+          const images = item["im:image"] || [];
+          const largestImage = images[images.length - 1]?.label;
+          pushEntry(
+            item["im:name"]?.label,
+            item["im:artist"]?.label,
+            item["im:collection"]?.["im:name"]?.label,
+            largestImage
+          );
+        }
+      }
+    } catch {
+      // ignore
+    }
   }
 
   if (entries.length > 0) {
