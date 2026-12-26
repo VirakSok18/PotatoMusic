@@ -280,8 +280,8 @@ export function VinylPlayer() {
 
       {/* Main Stage: Full 3D Disc Cascade Carousel + Lyrics/Queue side drawer */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="relative min-h-0 flex-1">
+        <div className="relative min-w-0 flex-1">
+          <div className={`h-full w-full ${isCompact && !isMobile ? "pt-12 pb-24" : ""}`}>
             <DiscCascadeCarousel
               items={discItems}
               index={Math.max(0, currentIndex)}
@@ -292,7 +292,9 @@ export function VinylPlayer() {
               discSize={
                 isMobile
                   ? "164px"
-                  : "clamp(165px, min(36vh, 30vw), 330px)"
+                  : isCompact
+                  ? "clamp(155px, min(28vh, 22vw), 215px)"
+                  : "clamp(220px, min(48vmin, 34vw), 350px)"
               }
               spacing={isMobile ? 1.32 : 1.55}
               rise={0}
@@ -304,7 +306,7 @@ export function VinylPlayer() {
               spin={18}
               paused={!isPlaying}
               sheen={isMobile ? 0 : 0.55}
-              details={!isCompact}
+              details
               controls={false}
               frame={false}
               hint=""
@@ -313,9 +315,13 @@ export function VinylPlayer() {
             />
           </div>
 
-          {/* Smooth scrollable faded live lyrics cleanly stacked below the disc & title */}
+          {/* Smooth scrollable faded live lyrics below the disc & title */}
           {syncedLyrics.length > 0 && (
-            <div className="relative z-10 -mt-2 flex shrink-0 justify-center px-5 pb-3 sm:px-6 lg:-mt-8">
+            <div
+              className={`pointer-events-none absolute inset-x-0 z-10 flex justify-center px-5 sm:px-6 ${
+                isCompact && !isMobile ? "bottom-3" : "bottom-6 sm:bottom-11"
+              }`}
+            >
               <div
                 onWheel={() => {
                   userScrollingLyricsRef.current = true;
@@ -333,7 +339,11 @@ export function VinylPlayer() {
                     userScrollingLyricsRef.current = false;
                   }, 2500);
                 }}
-                className="h-[116px] w-full max-w-3xl overflow-y-auto overscroll-contain text-center [scrollbar-width:none] sm:h-[144px] xl:h-[176px] [&::-webkit-scrollbar]:hidden"
+                className={`pointer-events-auto w-full max-w-3xl overflow-y-auto overscroll-contain text-center [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+                  isCompact && !isMobile
+                    ? "h-[104px]"
+                    : "h-[126px] sm:h-[168px]"
+                }`}
                 style={{
                   maskImage:
                     "linear-gradient(to bottom, transparent 0%, black 22%, black 78%, transparent 100%)",
@@ -341,7 +351,7 @@ export function VinylPlayer() {
                     "linear-gradient(to bottom, transparent 0%, black 22%, black 78%, transparent 100%)",
                 }}
               >
-                <div className="flex flex-col items-center gap-2 py-14">
+                <div className="flex flex-col items-center gap-2 py-16">
                   {syncedLyrics.map((line, idx) => {
                     const isActive = idx === activeLyricIndex;
                     const dist = Math.abs(idx - (activeLyricIndex >= 0 ? activeLyricIndex : 0));
