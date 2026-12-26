@@ -929,18 +929,28 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
               <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
                 {greetingText}
               </h1>
-              <p className="mt-0.5 flex items-center gap-2 truncate text-xs text-white/50">
-                <span
-                  className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${
+              <p className="mt-1 flex items-center gap-2 truncate text-xs text-white/50">
+                <Disc3
+                  className={`h-3.5 w-3.5 shrink-0 text-[#38bdf8] ${
                     currentTrack && isPlaying
-                      ? "animate-pulse bg-[#38bdf8]"
-                      : "bg-white/30"
+                      ? "animate-[spin_4s_linear_infinite]"
+                      : "opacity-45"
                   }`}
                 />
                 <span className="truncate">
-                  {currentTrack
-                    ? `Now spinning ${currentTrack.title} · ${currentTrack.artist}`
-                    : `${recentTracks.length > 0 ? `${recentTracks.length} tracks in your rotation` : "Pick a track or start instant radio"}`}
+                  {currentTrack ? (
+                    <>
+                      <span className="font-medium text-white/80">
+                        {currentTrack.title}
+                      </span>
+                      <span className="mx-1.5 text-white/30">·</span>
+                      <span>{currentTrack.artist}</span>
+                    </>
+                  ) : recentTracks.length > 0 ? (
+                    `${recentTracks.length} tracks in your rotation`
+                  ) : (
+                    "Pick a track or start radio"
+                  )}
                 </span>
               </p>
             </div>
