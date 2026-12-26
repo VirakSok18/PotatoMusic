@@ -1248,10 +1248,7 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
 
           {/* Live Ranked Chart Shelves (Top Hits + All Explore Categories) */}
           {initialShelves.map((shelf) => {
-            const seeMoreHref =
-              shelf.id === "top-hits"
-                ? "/explore"
-                : `/explore?mood=${encodeURIComponent(shelf.id)}`;
+            const seeMoreHref = `/chart/${encodeURIComponent(shelf.id)}`;
             return (
               <section key={shelf.id}>
                 <div className="mb-5 flex items-end justify-between gap-3">

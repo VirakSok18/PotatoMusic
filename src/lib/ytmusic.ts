@@ -431,116 +431,179 @@ export async function getRadioTracks(
   return results;
 }
 
-interface HomeShelfDef {
+export interface ChartCategoryDef {
   id: string;
   title: string;
   subtitle: string;
-  deezerGenreId?: number;
-  query: string;
+  itunesGenreId?: number;
 }
 
-const HOME_SHELF_DEFS: HomeShelfDef[] = [
+export const CHART_CATEGORIES: ChartCategoryDef[] = [
   {
     id: "top-hits",
     title: "Top Hits",
-    subtitle: "Live global chart right now",
-    deezerGenreId: 0,
-    query: "global top hits 2026",
+    subtitle: "Official live global top songs chart",
   },
   {
     id: "pop",
     title: "Pop",
-    subtitle: "Top Pop chart right now",
-    deezerGenreId: 132,
-    query: "top pop songs 2026",
+    subtitle: "Official live Pop chart",
+    itunesGenreId: 14,
   },
   {
     id: "kpop",
     title: "K-Pop",
-    subtitle: "Top K-Pop hits right now",
-    query: "kpop top chart songs 2026",
+    subtitle: "Official live K-Pop chart",
+    itunesGenreId: 51,
   },
   {
     id: "hiphop",
     title: "Hip-Hop",
-    subtitle: "Top Hip-Hop & Rap chart right now",
-    deezerGenreId: 116,
-    query: "top hip hop rap songs 2026",
+    subtitle: "Official live Hip-Hop & Rap chart",
+    itunesGenreId: 18,
   },
   {
     id: "anime",
     title: "Anime OST",
-    subtitle: "Most popular anime openings & soundtracks",
-    query: "most popular anime opening songs",
+    subtitle: "Official live Anime chart",
+    itunesGenreId: 29,
   },
   {
     id: "rnb",
     title: "R&B",
-    subtitle: "Top R&B chart right now",
-    deezerGenreId: 165,
-    query: "top rnb songs 2026",
+    subtitle: "Official live R&B & Soul chart",
+    itunesGenreId: 15,
   },
   {
     id: "lofi",
     title: "Lo-Fi & Chill",
-    subtitle: "Top Lo-Fi & chill beats right now",
-    query: "lofi chill beats study",
+    subtitle: "Official live Chill & Downtempo chart",
+    itunesGenreId: 1004,
   },
   {
     id: "indie",
     title: "Indie",
-    subtitle: "Top Indie & Alternative chart right now",
-    deezerGenreId: 85,
-    query: "top indie alternative songs 2026",
+    subtitle: "Official live Indie & Alternative chart",
+    itunesGenreId: 20,
   },
   {
     id: "edm",
     title: "Electronic",
-    subtitle: "Top Electronic & Dance chart right now",
-    deezerGenreId: 106,
-    query: "top electronic dance songs 2026",
+    subtitle: "Official live Electronic chart",
+    itunesGenreId: 7,
   },
 ];
 
-interface DeezerChartTrack {
-  title?: string;
-  duration?: number;
-  artist?: { name?: string };
-  album?: { title?: string; cover_xl?: string; cover_big?: string };
+interface AppleRssEntry {
+  "im:name"?: { label?: string };
+  "im:artist"?: { label?: string };
+  "im:collection"?: { "im:name"?: { label?: string } };
+  "im:image"?: Array<{ label?: string }>;
 }
 
-async function fetchRealChartTracks(
-  deezerGenreId: number,
-  limit = 10
-): Promise<Track[]> {
-  const res = await fetch(
-    `https://api.deezer.com/chart/${deezerGenreId}/tracks?limit=${limit + 4}`,
-    { next: { revalidate: 1800 } }
-  );
+interface ParsedChartEntry {
+  rank: number;
+  title: string;
+  artist: string;
+  album?: string;
+  artwork?: string;
+}
+
+const appleChartFeedCache = new Map<
+  string,
+  { entries: ParsedChartEntry[]; expiresAt: number }
+>();
+
+function upgradeAppleArtwork(url?: string): string | undefined {
+  if (!url) return undefined;
+  return url.replace(/\/\d+x\d+bb\./i, "/600x600bb.");
+}
+
+async function fetchAppleChartEntries(
+  def: ChartCategoryDef
+): Promise<ParsedChartEntry[]> {
+  const cached = appleChartFeedCache.get(def.id);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.entries;
+  }
+
+  const url =
+    def.itunesGenreId !== undefined
+      ? `https://itunes.apple.com/us/rss/topsongs/limit=100/genre=${def.itunesGenreId}/json`
+      : `https://itunes.apple.com/us/rss/topsongs/limit=100/json`;
+
+  const res = await fetch(url, { next: { revalidate: 1800 } });
   if (!res.ok) return [];
-  const json = (await res.json()) as { data?: DeezerChartTrack[] };
-  const chartItems = (json.data || []).slice(0, limit);
-  if (chartItems.length === 0) return [];
+  const json = (await res.json()) as {
+    feed?: { entry?: AppleRssEntry[] | AppleRssEntry };
+  };
+  const rawEntries = json.feed?.entry;
+  const list = Array.isArray(rawEntries)
+    ? rawEntries
+    : rawEntries
+      ? [rawEntries]
+      : [];
+
+  const entries: ParsedChartEntry[] = [];
+  for (let i = 0; i < list.length; i++) {
+    const item = list[i];
+    const title = item["im:name"]?.label?.trim();
+    const artist = item["im:artist"]?.label?.trim();
+    if (!title || !artist) continue;
+    const images = item["im:image"] || [];
+    const largestImage = images[images.length - 1]?.label;
+    entries.push({
+      rank: i + 1,
+      title,
+      artist,
+      album: item["im:collection"]?.["im:name"]?.label?.trim() || undefined,
+      artwork: upgradeAppleArtwork(largestImage),
+    });
+  }
+
+  if (entries.length > 0) {
+    appleChartFeedCache.set(def.id, {
+      entries,
+      expiresAt: Date.now() + 1000 * 60 * 30,
+    });
+  }
+  return entries;
+}
+
+export async function getChartSlice(
+  categoryId: string,
+  offset = 0,
+  limit = 20
+): Promise<{
+  category: ChartCategoryDef;
+  tracks: Track[];
+  total: number;
+  offset: number;
+  hasMore: boolean;
+} | null> {
+  const category = CHART_CATEGORIES.find((c) => c.id === categoryId);
+  if (!category) return null;
+
+  const allEntries = await fetchAppleChartEntries(category);
+  const safeOffset = Math.max(0, offset);
+  const safeLimit = Math.min(25, Math.max(1, limit));
+  const slice = allEntries.slice(safeOffset, safeOffset + safeLimit);
 
   const resolved = await Promise.all(
-    chartItems.map(async (item): Promise<Track | null> => {
-      const title = item.title?.trim();
-      const artist = item.artist?.name?.trim();
-      if (!title || !artist) return null;
+    slice.map(async (entry): Promise<Track | null> => {
       try {
-        const matches = await searchTracks(`${title} ${artist}`, 3);
+        const matches = await searchTracks(
+          `${entry.title} ${entry.artist}`,
+          3
+        );
         const match = matches[0];
         if (!match) return null;
         return {
           ...match,
-          title,
-          artist,
-          album: item.album?.title || match.album,
-          artwork:
-            item.album?.cover_xl ||
-            item.album?.cover_big ||
-            match.artwork,
-          duration: item.duration || match.duration,
+          title: entry.title,
+          artist: entry.artist,
+          album: entry.album || match.album,
+          artwork: entry.artwork || match.artwork,
         };
       } catch {
         return null;
@@ -549,14 +612,21 @@ async function fetchRealChartTracks(
   );
 
   const seen = new Set<string>();
-  const unique: Track[] = [];
+  const tracks: Track[] = [];
   for (const t of resolved) {
     if (t && !seen.has(t.videoId)) {
       seen.add(t.videoId);
-      unique.push(t);
+      tracks.push(t);
     }
   }
-  return unique;
+
+  return {
+    category,
+    tracks,
+    total: allEntries.length,
+    offset: safeOffset,
+    hasMore: safeOffset + safeLimit < allEntries.length,
+  };
 }
 
 let cachedShelves: { data: MusicShelf[]; expiresAt: number } | null = null;
@@ -567,23 +637,14 @@ export async function getHomeShelves(): Promise<MusicShelf[]> {
   }
 
   const shelves = await Promise.all(
-    HOME_SHELF_DEFS.map(async (def) => {
+    CHART_CATEGORIES.map(async (def) => {
       try {
-        let tracks: Track[] = [];
-        if (def.deezerGenreId !== undefined) {
-          tracks = await fetchRealChartTracks(def.deezerGenreId, 10);
-        }
-        if (tracks.length < 5) {
-          const rawTracks = await searchTracks(def.query, 14);
-          tracks = rawTracks
-            .filter((t) => t.duration === 0 || t.duration <= 600)
-            .slice(0, 10);
-        }
+        const slice = await getChartSlice(def.id, 0, 10);
         return {
           id: def.id,
           title: def.title,
           subtitle: def.subtitle,
-          tracks,
+          tracks: slice?.tracks || [],
         };
       } catch {
         return {
