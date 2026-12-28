@@ -957,6 +957,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           : cur?.videoId
             ? `https://i.ytimg.com/vi/${cur.videoId}/hqdefault.jpg`
             : "";
+      const curTime =
+        playerReadyRef.current && playerRef.current
+          ? playerRef.current.getCurrentTime() || 0
+          : 0;
+      const dur = duration || cur?.duration || 0;
+      const progress = dur > 0 ? Math.min(100, Math.round((curTime / dur) * 100)) : 0;
+      const liked = cur ? likedTracks.some((t) => t.videoId === cur.videoId) : false;
+
       tauriInvoke("show_hud_overlay", {
         mode,
         title: cur?.title || "PotatoMusic",
@@ -970,6 +978,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           override?.volume !== undefined
             ? override.volume
             : volumeRef.current,
+        progress,
+        repeat: repeatRef.current,
+        liked,
       }).catch(() => {});
     };
 

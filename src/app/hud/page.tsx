@@ -1,6 +1,6 @@
 "use client";
 
-import { Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { Heart, Pause, Play, Repeat, Repeat1, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useState } from "react";
 
 interface HudPayload {
@@ -10,6 +10,9 @@ interface HudPayload {
   artwork: string;
   isPlaying: boolean;
   volume: number;
+  progress?: number;
+  repeat?: "off" | "all" | "one";
+  liked?: boolean;
 }
 
 export default function HudPage() {
@@ -20,6 +23,9 @@ export default function HudPage() {
     artwork: "",
     isPlaying: true,
     volume: 50,
+    progress: 0,
+    repeat: "off",
+    liked: false,
   });
   const [visible, setVisible] = useState(false);
 
@@ -47,7 +53,7 @@ export default function HudPage() {
   return (
     <div className="flex h-screen w-screen items-center justify-center bg-transparent p-1.5 select-none">
       <div
-        className={`flex h-11 w-[256px] items-center gap-2.5 rounded-full border border-white/15 bg-[#0c0c10]/95 px-2.5 pr-3.5 text-white shadow-[0_8px_28px_rgba(0,0,0,0.65)] transition-all duration-200 ease-out ${
+        className={`relative flex h-12 w-[276px] items-center gap-2.5 overflow-hidden rounded-full border border-white/15 bg-[#0c0c10]/95 px-2.5 pr-3.5 text-white shadow-[0_8px_28px_rgba(0,0,0,0.65)] transition-all duration-200 ease-out ${
           visible
             ? "translate-y-0 scale-100 opacity-100"
             : "-translate-y-2 scale-95 opacity-0"
@@ -94,12 +100,34 @@ export default function HudPage() {
                 </p>
               )}
             </div>
-            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#38bdf8]/15 text-[#38bdf8]">
-              {data.isPlaying ? (
-                <Pause className="h-3 w-3 fill-current" />
-              ) : (
-                <Play className="ml-0.5 h-3 w-3 fill-current" />
+
+            {/* Status icons: Liked + Loop + Play/Pause */}
+            <div className="flex shrink-0 items-center gap-1.5">
+              {data.liked && (
+                <Heart className="h-3 w-3 fill-[#38bdf8] text-[#38bdf8]" />
               )}
+              {data.repeat === "one" ? (
+                <Repeat1 className="h-3 w-3 text-[#38bdf8]" />
+              ) : data.repeat === "all" ? (
+                <Repeat className="h-3 w-3 text-[#38bdf8]" />
+              ) : null}
+              <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#38bdf8]/15 text-[#38bdf8]">
+                {data.isPlaying ? (
+                  <Pause className="h-3 w-3 fill-current" />
+                ) : (
+                  <Play className="ml-0.5 h-3 w-3 fill-current" />
+                )}
+              </div>
+            </div>
+
+            {/* Subtle song progress bar along the bottom edge */}
+            <div className="pointer-events-none absolute inset-x-4 bottom-0 h-[2px] overflow-hidden rounded-full bg-white/10">
+              <div
+                className="h-full rounded-full bg-[#38bdf8] transition-[width] duration-150"
+                style={{
+                  width: `${Math.max(0, Math.min(100, data.progress || 0))}%`,
+                }}
+              />
             </div>
           </>
         )}
