@@ -83,6 +83,7 @@ interface PlayerContextValue {
   setIsExpanded: (open: boolean) => void;
   playTrack: (track: Track, newQueue?: Track[]) => void;
   playAll: (tracks: Track[], shuffleMode?: boolean) => void;
+  playNext: (track: Track) => void;
   addToQueue: (track: Track) => void;
   removeFromQueue: (index: number) => void;
   reorderQueue: (fromIndex: number, toIndex: number) => void;
@@ -746,6 +747,33 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     [loadVideo, recordRecent]
   );
 
+  const playNext = useCallback(
+    (track: Track) => {
+      if (queueRef.current.length === 0 || indexRef.current < 0) {
+        playTrack(track, [track]);
+        return;
+      }
+      setQueue((prev) => {
+        const curIdx = indexRef.current;
+        const filtered = prev.filter(
+          (t, i) => t.videoId !== track.videoId || i === curIdx
+        );
+        const newCurIdx = filtered.findIndex(
+          (t) => t.videoId === prev[curIdx]?.videoId
+        );
+        const insertAt = newCurIdx >= 0 ? newCurIdx + 1 : 1;
+        const next = [...filtered];
+        next.splice(insertAt, 0, track);
+        if (newCurIdx >= 0 && newCurIdx !== curIdx) {
+          setCurrentIndex(newCurIdx);
+        }
+        return next;
+      });
+      showToast(`Playing next: "${track.title}"`);
+    },
+    [playTrack, showToast]
+  );
+
   const addToQueue = useCallback(
     (track: Track) => {
       const exists = queueRef.current.some((t) => t.videoId === track.videoId);
@@ -1133,6 +1161,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         setIsExpanded,
         playTrack,
         playAll,
+        playNext,
         addToQueue,
         removeFromQueue,
         reorderQueue,

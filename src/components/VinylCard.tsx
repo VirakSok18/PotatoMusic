@@ -5,6 +5,7 @@ import { Heart, Pause, Play, Plus } from "lucide-react";
 import { ArtistLink } from "@/components/ArtistLink";
 import { EqualizerBars } from "@/components/EqualizerBars";
 import { usePlayer } from "@/components/PlayerContext";
+import { openTrackContextMenu } from "@/components/TrackContextMenu";
 import { formatTime } from "@/lib/storage";
 import type { Track } from "@/lib/types";
 
@@ -45,7 +46,10 @@ export function VinylCard({ track }: VinylCardProps) {
   }
 
   return (
-    <div className="group flex flex-col select-none">
+    <div
+      onContextMenu={(e) => openTrackContextMenu(e, track)}
+      className="group flex flex-col select-none"
+    >
       {/* Borderless crisp artwork floating directly on the dark canvas */}
       <div
         onClick={handlePlay}

@@ -6,6 +6,7 @@ import { HomeLyricsPanel } from "@/components/HomeSidePanels";
 import { LeftNavRail } from "@/components/LeftNavRail";
 import { MiniPlayer } from "@/components/MiniPlayer";
 import { PlayerProvider } from "@/components/PlayerContext";
+import { TrackContextMenu } from "@/components/TrackContextMenu";
 import { VinylPlayer } from "@/components/VinylPlayer";
 
 export function AppChrome({ children }: { children: React.ReactNode }) {
@@ -32,6 +33,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
         <MiniPlayer />
       </div>
       <VinylPlayer />
+      <TrackContextMenu />
     </PlayerProvider>
   );
 }
