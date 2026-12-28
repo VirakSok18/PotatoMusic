@@ -967,11 +967,19 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     ).__TAURI__?.core?.invoke;
     if (!tauriInvoke) return;
 
+    const rawArt = currentTrack?.artwork || "";
+    const discordArt =
+      rawArt.startsWith("https://") && rawArt.length <= 128
+        ? rawArt
+        : currentTrack?.videoId
+          ? `https://i.ytimg.com/vi/${currentTrack.videoId}/hqdefault.jpg`
+          : "";
+
     tauriInvoke("update_discord_presence", {
       title: currentTrack?.title || "",
       artist: currentTrack?.artist || "",
       album: currentTrack?.album || "",
-      artwork: currentTrack?.artwork || "",
+      artwork: discordArt,
       isPlaying,
       duration: Math.round(duration || currentTrack?.duration || 0),
       currentTime: Math.round(
