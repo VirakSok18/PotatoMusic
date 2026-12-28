@@ -994,6 +994,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         toggleLike: () => void;
         cycleRepeat: () => void;
         seekPercent: (pct: number) => void;
+        peekHud: () => void;
       };
     };
     win.__potatoControls = {
@@ -1039,6 +1040,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         if (dur > 0) {
           seekTo((Math.max(0, Math.min(100, pct)) / 100) * dur);
         }
+      },
+      peekHud: () => {
+        notifyHud("play");
       },
     };
     return () => {
