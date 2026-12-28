@@ -931,6 +931,48 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   // Expose desktop global-hotkey bridge & sync Discord Rich Presence when running inside PotatoMusic Desktop (Tauri)
   useEffect(() => {
+    const notifyHud = (
+      mode: "play" | "track" | "volume",
+      override?: { isPlaying?: boolean; volume?: number }
+    ) => {
+      const tauriInvoke = (
+        window as unknown as {
+          __TAURI__?: {
+            core?: {
+              invoke?: (
+                cmd: string,
+                args?: Record<string, unknown>
+              ) => Promise<unknown>;
+            };
+          };
+        }
+      ).__TAURI__?.core?.invoke;
+      if (!tauriInvoke) return;
+      const cur =
+        indexRef.current >= 0 ? queueRef.current[indexRef.current] : null;
+      const art = cur?.artwork || "";
+      const hudArt =
+        art.startsWith("https://")
+          ? art
+          : cur?.videoId
+            ? `https://i.ytimg.com/vi/${cur.videoId}/hqdefault.jpg`
+            : "";
+      tauriInvoke("show_hud_overlay", {
+        mode,
+        title: cur?.title || "PotatoMusic",
+        artist: cur?.artist || "",
+        artwork: hudArt,
+        isPlaying:
+          override?.isPlaying !== undefined
+            ? override.isPlaying
+            : isPlayingRef.current,
+        volume:
+          override?.volume !== undefined
+            ? override.volume
+            : volumeRef.current,
+      }).catch(() => {});
+    };
+
     const win = window as unknown as {
       __potatoControls?: {
         togglePlay: () => void;
@@ -941,11 +983,29 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       };
     };
     win.__potatoControls = {
-      togglePlay: () => togglePlay(),
-      next: () => nextTrack(),
-      prev: () => prevTrack(),
-      volumeUp: () => setVolume(volumeRef.current + 5),
-      volumeDown: () => setVolume(volumeRef.current - 5),
+      togglePlay: () => {
+        const nextPlaying = !isPlayingRef.current;
+        togglePlay();
+        notifyHud("play", { isPlaying: nextPlaying });
+      },
+      next: () => {
+        nextTrack();
+        setTimeout(() => notifyHud("track", { isPlaying: true }), 120);
+      },
+      prev: () => {
+        prevTrack();
+        setTimeout(() => notifyHud("track", { isPlaying: true }), 120);
+      },
+      volumeUp: () => {
+        const nextVol = Math.min(100, volumeRef.current + 1);
+        setVolume(nextVol);
+        notifyHud("volume", { volume: nextVol });
+      },
+      volumeDown: () => {
+        const nextVol = Math.max(0, volumeRef.current - 1);
+        setVolume(nextVol);
+        notifyHud("volume", { volume: nextVol });
+      },
     };
     return () => {
       delete win.__potatoControls;
