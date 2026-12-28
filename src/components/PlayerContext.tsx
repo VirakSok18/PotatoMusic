@@ -991,6 +991,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         prev: () => void;
         volumeUp: () => void;
         volumeDown: () => void;
+        toggleLike: () => void;
+        cycleRepeat: () => void;
+        seekPercent: (pct: number) => void;
       };
     };
     win.__potatoControls = {
@@ -1017,11 +1020,31 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         setVolume(nextVol);
         notifyHud("volume", { volume: nextVol });
       },
+      toggleLike: () => {
+        const cur =
+          indexRef.current >= 0 ? queueRef.current[indexRef.current] : null;
+        if (cur) {
+          toggleLike(cur);
+          setTimeout(() => notifyHud("play"), 40);
+        }
+      },
+      cycleRepeat: () => {
+        cycleRepeat();
+        setTimeout(() => notifyHud("play"), 40);
+      },
+      seekPercent: (pct: number) => {
+        const cur =
+          indexRef.current >= 0 ? queueRef.current[indexRef.current] : null;
+        const dur = duration || cur?.duration || 0;
+        if (dur > 0) {
+          seekTo((Math.max(0, Math.min(100, pct)) / 100) * dur);
+        }
+      },
     };
     return () => {
       delete win.__potatoControls;
     };
-  }, [togglePlay, nextTrack, prevTrack, setVolume]);
+  }, [togglePlay, nextTrack, prevTrack, setVolume, toggleLike, cycleRepeat, seekTo, duration, likedTracks]);
 
   useEffect(() => {
     const tauriInvoke = (

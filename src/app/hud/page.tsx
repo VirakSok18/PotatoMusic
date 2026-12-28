@@ -1,6 +1,14 @@
 "use client";
 
-import { Heart, Pause, Play, Repeat, Repeat1, Volume2, VolumeX } from "lucide-react";
+import {
+  Heart,
+  Pause,
+  Play,
+  Repeat,
+  Repeat1,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 
 interface HudPayload {
@@ -13,6 +21,19 @@ interface HudPayload {
   progress?: number;
   repeat?: "off" | "all" | "one";
   liked?: boolean;
+}
+
+function invokeTauri(cmd: string, args?: Record<string, unknown>) {
+  const fn = (
+    window as unknown as {
+      __TAURI__?: {
+        core?: {
+          invoke?: (c: string, a?: Record<string, unknown>) => Promise<unknown>;
+        };
+      };
+    }
+  ).__TAURI__?.core?.invoke;
+  if (fn) fn(cmd, args).catch(() => {});
 }
 
 export default function HudPage() {
@@ -30,8 +51,12 @@ export default function HudPage() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    document.documentElement.style.background = "transparent";
-    document.body.style.background = "transparent";
+    document.documentElement.style.setProperty(
+      "background",
+      "transparent",
+      "important"
+    );
+    document.body.style.setProperty("background", "transparent", "important");
 
     const win = window as unknown as {
       __updateHud?: (payload: HudPayload) => void;
@@ -51,9 +76,11 @@ export default function HudPage() {
   }, []);
 
   return (
-    <div className="flex h-screen w-screen items-center justify-center bg-transparent p-1.5 select-none">
+    <div className="flex h-screen w-screen items-center justify-center bg-transparent p-1 select-none">
       <div
-        className={`relative flex h-[54px] w-[296px] items-center gap-3 overflow-hidden rounded-full border border-white/15 bg-[#0c0c10]/95 px-3 pr-3.5 text-white shadow-[0_8px_28px_rgba(0,0,0,0.65)] transition-all duration-200 ease-out ${
+        onMouseEnter={() => invokeTauri("set_hud_hover", { hovered: true })}
+        onMouseLeave={() => invokeTauri("set_hud_hover", { hovered: false })}
+        className={`relative flex h-[56px] w-[308px] items-center gap-3 overflow-hidden rounded-full border border-white/15 bg-[#0c0c10]/95 px-3 pr-3.5 text-white shadow-[0_8px_28px_rgba(0,0,0,0.65)] transition-all duration-200 ease-out ${
           visible
             ? "translate-y-0 scale-100 opacity-100"
             : "-translate-y-2 scale-95 opacity-0"
@@ -101,40 +128,104 @@ export default function HudPage() {
                   </p>
                 )}
               </div>
-              {/* Clear song progress line right under title/artist */}
-              <div className="h-[3px] w-full overflow-hidden rounded-full bg-white/20">
+
+              {/* Interactive Draggable Progress Slider with Knob */}
+              <div className="relative flex h-3 w-full items-center">
+                <div className="h-[3px] w-full overflow-hidden rounded-full bg-white/20">
+                  <div
+                    className="h-full rounded-full bg-[#38bdf8]"
+                    style={{
+                      width: `${Math.max(0, Math.min(100, data.progress || 0))}%`,
+                    }}
+                  />
+                </div>
                 <div
-                  className="h-full rounded-full bg-[#38bdf8] transition-[width] duration-150"
+                  className="pointer-events-none absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow"
                   style={{
-                    width: `${Math.max(0, Math.min(100, data.progress || 0))}%`,
+                    left: `${Math.max(0, Math.min(100, data.progress || 0))}%`,
                   }}
+                />
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={0.5}
+                  value={data.progress || 0}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    setData((prev) => ({ ...prev, progress: val }));
+                    invokeTauri("hud_action", {
+                      action: "seek",
+                      value: val,
+                    });
+                  }}
+                  aria-label="Seek"
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                 />
               </div>
             </div>
 
-            {/* Status icons: Heart (always visible) + Loop + Play/Pause */}
-            <div className="flex shrink-0 items-center gap-1.5">
-              <Heart
-                className={`h-3.5 w-3.5 ${
-                  data.liked
-                    ? "fill-[#38bdf8] text-[#38bdf8]"
-                    : "text-white/35"
-                }`}
-              />
-              {data.repeat === "one" ? (
-                <Repeat1 className="h-3.5 w-3.5 text-[#38bdf8]" />
-              ) : data.repeat === "all" ? (
-                <Repeat className="h-3.5 w-3.5 text-[#38bdf8]" />
-              ) : (
-                <Repeat className="h-3.5 w-3.5 text-white/25" />
-              )}
-              <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#38bdf8]/15 text-[#38bdf8]">
+            {/* Interactive Controls: Heart + Loop + Play/Pause */}
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setData((prev) => ({ ...prev, liked: !prev.liked }));
+                  invokeTauri("hud_action", { action: "like" });
+                }}
+                aria-label="Like"
+                className="flex h-6 w-6 items-center justify-center rounded-full transition-colors hover:bg-white/10"
+              >
+                <Heart
+                  className={`h-3.5 w-3.5 ${
+                    data.liked
+                      ? "fill-[#38bdf8] text-[#38bdf8]"
+                      : "text-white/45 hover:text-white"
+                  }`}
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setData((prev) => ({
+                    ...prev,
+                    repeat:
+                      prev.repeat === "off"
+                        ? "all"
+                        : prev.repeat === "all"
+                          ? "one"
+                          : "off",
+                  }));
+                  invokeTauri("hud_action", { action: "repeat" });
+                }}
+                aria-label="Loop"
+                className="flex h-6 w-6 items-center justify-center rounded-full transition-colors hover:bg-white/10"
+              >
+                {data.repeat === "one" ? (
+                  <Repeat1 className="h-3.5 w-3.5 text-[#38bdf8]" />
+                ) : data.repeat === "all" ? (
+                  <Repeat className="h-3.5 w-3.5 text-[#38bdf8]" />
+                ) : (
+                  <Repeat className="h-3.5 w-3.5 text-white/35 hover:text-white" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setData((prev) => ({ ...prev, isPlaying: !prev.isPlaying }));
+                  invokeTauri("hud_action", { action: "togglePlay" });
+                }}
+                aria-label={data.isPlaying ? "Pause" : "Play"}
+                className="flex h-6 w-6 items-center justify-center rounded-full bg-[#38bdf8]/20 text-[#38bdf8] transition-colors hover:bg-[#38bdf8] hover:text-[#07131a]"
+              >
                 {data.isPlaying ? (
                   <Pause className="h-3 w-3 fill-current" />
                 ) : (
                   <Play className="ml-0.5 h-3 w-3 fill-current" />
                 )}
-              </div>
+              </button>
             </div>
           </>
         )}
