@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArtistLink } from "@/components/ArtistLink";
 import {
   ChevronDown,
+  GripVertical,
   Heart,
   ListMusic,
   Loader2,
@@ -46,6 +47,7 @@ export function VinylPlayer() {
     setIsExpanded,
     playTrack,
     removeFromQueue,
+    reorderQueue,
     clearQueue,
     togglePlay,
     seekTo,
@@ -59,6 +61,8 @@ export function VinylPlayer() {
   } = usePlayer();
 
   const [panelTab, setPanelTab] = useState<"lyrics" | "queue">("lyrics");
+  const [dragIdx, setDragIdx] = useState<number | null>(null);
+  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
   const [showDrawer, setShowDrawer] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [isCompact, setIsCompact] = useState(false);
@@ -466,15 +470,47 @@ export function VinylPlayer() {
                   )}
                   {queue.map((item, idx) => {
                     const isCurrent = idx === currentIndex;
+                    const isDragging = dragIdx === idx;
+                    const isDragOver = dragOverIdx === idx && dragIdx !== idx;
                     return (
                       <div
                         key={`${item.videoId}-${idx}`}
-                        className={`group flex w-full items-center gap-2 rounded-xl p-2 transition-colors ${
-                          isCurrent
-                            ? "bg-[#38bdf8]/15 text-white"
-                            : "hover:bg-white/[0.06]"
+                        draggable
+                        onDragStart={() => setDragIdx(idx)}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          if (dragOverIdx !== idx) setDragOverIdx(idx);
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          if (dragIdx !== null && dragIdx !== idx) {
+                            reorderQueue(dragIdx, idx);
+                          }
+                          setDragIdx(null);
+                          setDragOverIdx(null);
+                        }}
+                        onDragEnd={() => {
+                          setDragIdx(null);
+                          setDragOverIdx(null);
+                        }}
+                        className={`group flex w-full items-center gap-2 rounded-xl p-2 transition-all ${
+                          isDragging
+                            ? "opacity-40 scale-[0.98]"
+                            : isCurrent
+                              ? "bg-[#38bdf8]/15 text-white"
+                              : "hover:bg-white/[0.06]"
+                        } ${
+                          isDragOver
+                            ? "border-t-2 border-[#38bdf8]"
+                            : "border-t-2 border-transparent"
                         }`}
                       >
+                        <div
+                          className="flex shrink-0 cursor-grab items-center text-white/25 transition-colors hover:text-white/70 active:cursor-grabbing"
+                          title="Drag to reorder"
+                        >
+                          <GripVertical className="h-4 w-4" />
+                        </div>
                         <button
                           type="button"
                           onClick={() => playTrack(item, queue)}
