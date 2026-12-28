@@ -80,7 +80,7 @@ export default function HudPage() {
       <div
         onMouseEnter={() => invokeTauri("set_hud_hover", { hovered: true })}
         onMouseLeave={() => invokeTauri("set_hud_hover", { hovered: false })}
-        className={`relative flex h-[56px] w-[308px] items-center gap-3 overflow-hidden rounded-full border border-white/15 bg-[#0c0c10]/95 px-3 pr-3.5 text-white shadow-[0_8px_28px_rgba(0,0,0,0.65)] transition-all duration-200 ease-out ${
+        className={`relative flex h-[56px] w-[308px] items-center gap-3 overflow-hidden rounded-full border border-white/15 bg-[#0c0c10]/95 px-3 pr-3.5 text-white transition-all duration-200 ease-out ${
           visible
             ? "translate-y-0 scale-100 opacity-100"
             : "-translate-y-2 scale-95 opacity-0"
