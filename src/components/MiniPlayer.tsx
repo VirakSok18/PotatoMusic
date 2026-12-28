@@ -159,9 +159,7 @@ export function MiniPlayer() {
               aria-label={isPlaying ? "Pause" : "Play"}
               className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-black transition-transform hover:scale-105 disabled:opacity-40"
             >
-              {isBuffering ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : isPlaying ? (
+              {isPlaying ? (
                 <Pause className="h-4 w-4 fill-current" />
               ) : (
                 <Play className="ml-0.5 h-4 w-4 fill-current" />
