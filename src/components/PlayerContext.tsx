@@ -460,7 +460,55 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
                   );
                   const titleMatches = candidates.filter((t) => {
                     const tTitle = norm(t.title);
-                    return (
+                    // Expose desktop global-hotkey bridge & sync Discord Rich Presence when running inside PotatoMusic Desktop (Tauri)
+  useEffect(() => {
+    const win = window as unknown as {
+      __potatoControls?: {
+        togglePlay: () => void;
+        next: () => void;
+        prev: () => void;
+        volumeUp: () => void;
+        volumeDown: () => void;
+      };
+    };
+    win.__potatoControls = {
+      togglePlay: () => togglePlay(),
+      next: () => nextTrack(),
+      prev: () => prevTrack(),
+      volumeUp: () => setVolume(volumeRef.current + 5),
+      volumeDown: () => setVolume(volumeRef.current - 5),
+    };
+    return () => {
+      delete win.__potatoControls;
+    };
+  }, [togglePlay, nextTrack, prevTrack, setVolume]);
+
+  useEffect(() => {
+    const tauriInvoke = (
+      window as unknown as {
+        __TAURI__?: {
+          core?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> };
+        };
+      }
+    ).__TAURI__?.core?.invoke;
+    if (!tauriInvoke) return;
+
+    tauriInvoke("update_discord_presence", {
+      title: currentTrack?.title || "",
+      artist: currentTrack?.artist || "",
+      album: currentTrack?.album || "",
+      artwork: currentTrack?.artwork || "",
+      isPlaying,
+      duration: Math.round(duration || currentTrack?.duration || 0),
+      currentTime: Math.round(
+        playerReadyRef.current && playerRef.current
+          ? playerRef.current.getCurrentTime() || 0
+          : 0
+      ),
+    }).catch(() => {});
+  }, [currentTrack, isPlaying, duration]);
+
+  return (
                       tTitle === targetTitle ||
                       tTitle.includes(targetTitle) ||
                       targetTitle.includes(tTitle)
@@ -527,7 +575,55 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
+    // Expose desktop global-hotkey bridge & sync Discord Rich Presence when running inside PotatoMusic Desktop (Tauri)
+  useEffect(() => {
+    const win = window as unknown as {
+      __potatoControls?: {
+        togglePlay: () => void;
+        next: () => void;
+        prev: () => void;
+        volumeUp: () => void;
+        volumeDown: () => void;
+      };
+    };
+    win.__potatoControls = {
+      togglePlay: () => togglePlay(),
+      next: () => nextTrack(),
+      prev: () => prevTrack(),
+      volumeUp: () => setVolume(volumeRef.current + 5),
+      volumeDown: () => setVolume(volumeRef.current - 5),
+    };
     return () => {
+      delete win.__potatoControls;
+    };
+  }, [togglePlay, nextTrack, prevTrack, setVolume]);
+
+  useEffect(() => {
+    const tauriInvoke = (
+      window as unknown as {
+        __TAURI__?: {
+          core?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> };
+        };
+      }
+    ).__TAURI__?.core?.invoke;
+    if (!tauriInvoke) return;
+
+    tauriInvoke("update_discord_presence", {
+      title: currentTrack?.title || "",
+      artist: currentTrack?.artist || "",
+      album: currentTrack?.album || "",
+      artwork: currentTrack?.artwork || "",
+      isPlaying,
+      duration: Math.round(duration || currentTrack?.duration || 0),
+      currentTime: Math.round(
+        playerReadyRef.current && playerRef.current
+          ? playerRef.current.getCurrentTime() || 0
+          : 0
+      ),
+    }).catch(() => {});
+  }, [currentTrack, isPlaying, duration]);
+
+  return () => {
       cancelled = true;
     };
   }, [nextTrack, showToast]);
@@ -585,7 +681,55 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     document.addEventListener("visibilitychange", syncPerformanceState);
     window.addEventListener("blur", onBlur);
     window.addEventListener("focus", onFocus);
+    // Expose desktop global-hotkey bridge & sync Discord Rich Presence when running inside PotatoMusic Desktop (Tauri)
+  useEffect(() => {
+    const win = window as unknown as {
+      __potatoControls?: {
+        togglePlay: () => void;
+        next: () => void;
+        prev: () => void;
+        volumeUp: () => void;
+        volumeDown: () => void;
+      };
+    };
+    win.__potatoControls = {
+      togglePlay: () => togglePlay(),
+      next: () => nextTrack(),
+      prev: () => prevTrack(),
+      volumeUp: () => setVolume(volumeRef.current + 5),
+      volumeDown: () => setVolume(volumeRef.current - 5),
+    };
     return () => {
+      delete win.__potatoControls;
+    };
+  }, [togglePlay, nextTrack, prevTrack, setVolume]);
+
+  useEffect(() => {
+    const tauriInvoke = (
+      window as unknown as {
+        __TAURI__?: {
+          core?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> };
+        };
+      }
+    ).__TAURI__?.core?.invoke;
+    if (!tauriInvoke) return;
+
+    tauriInvoke("update_discord_presence", {
+      title: currentTrack?.title || "",
+      artist: currentTrack?.artist || "",
+      album: currentTrack?.album || "",
+      artwork: currentTrack?.artwork || "",
+      isPlaying,
+      duration: Math.round(duration || currentTrack?.duration || 0),
+      currentTime: Math.round(
+        playerReadyRef.current && playerRef.current
+          ? playerRef.current.getCurrentTime() || 0
+          : 0
+      ),
+    }).catch(() => {});
+  }, [currentTrack, isPlaying, duration]);
+
+  return () => {
       document.removeEventListener("visibilitychange", syncPerformanceState);
       window.removeEventListener("blur", onBlur);
       window.removeEventListener("focus", onFocus);
@@ -604,7 +748,55 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       const d = playerRef.current.getDuration();
       if (Number.isFinite(d) && d > 0) setDuration(d);
     }, 250);
-    return () => clearInterval(interval);
+    // Expose desktop global-hotkey bridge & sync Discord Rich Presence when running inside PotatoMusic Desktop (Tauri)
+  useEffect(() => {
+    const win = window as unknown as {
+      __potatoControls?: {
+        togglePlay: () => void;
+        next: () => void;
+        prev: () => void;
+        volumeUp: () => void;
+        volumeDown: () => void;
+      };
+    };
+    win.__potatoControls = {
+      togglePlay: () => togglePlay(),
+      next: () => nextTrack(),
+      prev: () => prevTrack(),
+      volumeUp: () => setVolume(volumeRef.current + 5),
+      volumeDown: () => setVolume(volumeRef.current - 5),
+    };
+    return () => {
+      delete win.__potatoControls;
+    };
+  }, [togglePlay, nextTrack, prevTrack, setVolume]);
+
+  useEffect(() => {
+    const tauriInvoke = (
+      window as unknown as {
+        __TAURI__?: {
+          core?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> };
+        };
+      }
+    ).__TAURI__?.core?.invoke;
+    if (!tauriInvoke) return;
+
+    tauriInvoke("update_discord_presence", {
+      title: currentTrack?.title || "",
+      artist: currentTrack?.artist || "",
+      album: currentTrack?.album || "",
+      artwork: currentTrack?.artwork || "",
+      isPlaying,
+      duration: Math.round(duration || currentTrack?.duration || 0),
+      currentTime: Math.round(
+        playerReadyRef.current && playerRef.current
+          ? playerRef.current.getCurrentTime() || 0
+          : 0
+      ),
+    }).catch(() => {});
+  }, [currentTrack, isPlaying, duration]);
+
+  return () => clearInterval(interval);
   }, [isPlaying]);
 
   // Global keyboard shortcuts (Space, ArrowLeft/Right, M, Escape)
@@ -665,7 +857,55 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     };
 
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    // Expose desktop global-hotkey bridge & sync Discord Rich Presence when running inside PotatoMusic Desktop (Tauri)
+  useEffect(() => {
+    const win = window as unknown as {
+      __potatoControls?: {
+        togglePlay: () => void;
+        next: () => void;
+        prev: () => void;
+        volumeUp: () => void;
+        volumeDown: () => void;
+      };
+    };
+    win.__potatoControls = {
+      togglePlay: () => togglePlay(),
+      next: () => nextTrack(),
+      prev: () => prevTrack(),
+      volumeUp: () => setVolume(volumeRef.current + 5),
+      volumeDown: () => setVolume(volumeRef.current - 5),
+    };
+    return () => {
+      delete win.__potatoControls;
+    };
+  }, [togglePlay, nextTrack, prevTrack, setVolume]);
+
+  useEffect(() => {
+    const tauriInvoke = (
+      window as unknown as {
+        __TAURI__?: {
+          core?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> };
+        };
+      }
+    ).__TAURI__?.core?.invoke;
+    if (!tauriInvoke) return;
+
+    tauriInvoke("update_discord_presence", {
+      title: currentTrack?.title || "",
+      artist: currentTrack?.artist || "",
+      album: currentTrack?.album || "",
+      artwork: currentTrack?.artwork || "",
+      isPlaying,
+      duration: Math.round(duration || currentTrack?.duration || 0),
+      currentTime: Math.round(
+        playerReadyRef.current && playerRef.current
+          ? playerRef.current.getCurrentTime() || 0
+          : 0
+      ),
+    }).catch(() => {});
+  }, [currentTrack, isPlaying, duration]);
+
+  return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
   // Update Media Session metadata for lock-screen / OS media controls
@@ -928,6 +1168,54 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     },
     [showToast]
   );
+
+  // Expose desktop global-hotkey bridge & sync Discord Rich Presence when running inside PotatoMusic Desktop (Tauri)
+  useEffect(() => {
+    const win = window as unknown as {
+      __potatoControls?: {
+        togglePlay: () => void;
+        next: () => void;
+        prev: () => void;
+        volumeUp: () => void;
+        volumeDown: () => void;
+      };
+    };
+    win.__potatoControls = {
+      togglePlay: () => togglePlay(),
+      next: () => nextTrack(),
+      prev: () => prevTrack(),
+      volumeUp: () => setVolume(volumeRef.current + 5),
+      volumeDown: () => setVolume(volumeRef.current - 5),
+    };
+    return () => {
+      delete win.__potatoControls;
+    };
+  }, [togglePlay, nextTrack, prevTrack, setVolume]);
+
+  useEffect(() => {
+    const tauriInvoke = (
+      window as unknown as {
+        __TAURI__?: {
+          core?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> };
+        };
+      }
+    ).__TAURI__?.core?.invoke;
+    if (!tauriInvoke) return;
+
+    tauriInvoke("update_discord_presence", {
+      title: currentTrack?.title || "",
+      artist: currentTrack?.artist || "",
+      album: currentTrack?.album || "",
+      artwork: currentTrack?.artwork || "",
+      isPlaying,
+      duration: Math.round(duration || currentTrack?.duration || 0),
+      currentTime: Math.round(
+        playerReadyRef.current && playerRef.current
+          ? playerRef.current.getCurrentTime() || 0
+          : 0
+      ),
+    }).catch(() => {});
+  }, [currentTrack, isPlaying, duration]);
 
   return (
     <PlayerContext.Provider
