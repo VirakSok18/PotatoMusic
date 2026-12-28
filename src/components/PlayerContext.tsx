@@ -635,8 +635,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         ) {
           loadVideo(cur.videoId);
         } else if (isPlayingRef.current) {
+          setIsPlaying(false);
+          setIsBuffering(false);
           playerRef.current.pauseVideo();
         } else {
+          setIsPlaying(true);
+          setIsBuffering(false);
           playerRef.current.playVideo();
         }
       } else if (e.key === "ArrowRight" && playerReadyRef.current && playerRef.current) {
@@ -801,8 +805,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     if (isPlaying) {
+      setIsPlaying(false);
+      setIsBuffering(false);
       playerRef.current.pauseVideo();
     } else {
+      setIsPlaying(true);
+      setIsBuffering(false);
       playerRef.current.playVideo();
     }
   }, [isPlaying, loadVideo]);
