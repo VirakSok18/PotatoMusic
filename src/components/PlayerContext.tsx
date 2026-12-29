@@ -325,6 +325,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
             }
             const nextQueue = [...queueRef.current, ...fresh];
             const radioIdx = queueRef.current.length;
+            queueRef.current = nextQueue;
+            indexRef.current = radioIdx;
             setQueue(nextQueue);
             setCurrentIndex(radioIdx);
             setDuration(fresh[0].duration || 0);
@@ -337,6 +339,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
+    indexRef.current = nextIdx;
     setCurrentIndex(nextIdx);
     const next = q[nextIdx];
     if (next) {
@@ -362,6 +365,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
     const prevIdx =
       indexRef.current > 0 ? indexRef.current - 1 : q.length - 1;
+    indexRef.current = prevIdx;
     setCurrentIndex(prevIdx);
     const prev = q[prevIdx];
     if (prev) {
