@@ -509,7 +509,115 @@ export const CHART_CATEGORIES: ChartCategoryDef[] = [
     streamCountry: "us",
     streamGenreNames: ["Electronic", "Dance"],
   },
+  {
+    id: "rock",
+    title: "Rock",
+    subtitle: "Official live Rock chart",
+    itunesGenreId: 21,
+  },
+  {
+    id: "jpop",
+    title: "J-Pop",
+    subtitle: "Official live J-Pop chart",
+    itunesGenreId: 27,
+  },
+  {
+    id: "dance",
+    title: "Dance & Club",
+    subtitle: "Official live Dance chart",
+    itunesGenreId: 17,
+  },
+  {
+    id: "latin",
+    title: "Latin",
+    subtitle: "Official live Latin chart",
+    itunesGenreId: 12,
+  },
+  {
+    id: "country",
+    title: "Country",
+    subtitle: "Official live Country chart",
+    itunesGenreId: 6,
+  },
+  {
+    id: "jazz",
+    title: "Jazz",
+    subtitle: "Official live Jazz chart",
+    itunesGenreId: 11,
+  },
+  {
+    id: "classical",
+    title: "Classical",
+    subtitle: "Official live Classical chart",
+    itunesGenreId: 5,
+  },
+  {
+    id: "soundtrack",
+    title: "Soundtracks",
+    subtitle: "Official live Movie & TV Soundtrack chart",
+    itunesGenreId: 16,
+  },
+  {
+    id: "metal",
+    title: "Metal",
+    subtitle: "Official live Heavy Metal chart",
+    itunesGenreId: 1153,
+  },
+  {
+    id: "punk",
+    title: "Punk",
+    subtitle: "Official live Punk chart",
+    itunesGenreId: 1006,
+  },
+  {
+    id: "blues",
+    title: "Blues",
+    subtitle: "Official live Blues chart",
+    itunesGenreId: 2,
+  },
+  {
+    id: "reggae",
+    title: "Reggae",
+    subtitle: "Official live Reggae chart",
+    itunesGenreId: 24,
+  },
+  {
+    id: "acoustic",
+    title: "Singer / Songwriter",
+    subtitle: "Official live Acoustic & Singer-Songwriter chart",
+    itunesGenreId: 10,
+  },
+  {
+    id: "world",
+    title: "World & Afrobeats",
+    subtitle: "Official live World & Afrobeats chart",
+    itunesGenreId: 19,
+  },
+  {
+    id: "mandopop",
+    title: "Mandopop",
+    subtitle: "Official live Mandopop chart",
+    itunesGenreId: 1253,
+  },
+  {
+    id: "holiday",
+    title: "Holiday",
+    subtitle: "Official live Holiday chart",
+    itunesGenreId: 8,
+  },
 ];
+
+const HOME_SHELF_IDS = new Set([
+  "top-hits",
+  "pop",
+  "kpop",
+  "hiphop",
+  "anime",
+  "rnb",
+  "lofi",
+  "indie",
+  "edm",
+]);
 
 interface AppleRssEntry {
   "im:name"?: { label?: string };
@@ -733,8 +841,9 @@ export async function getHomeShelves(): Promise<MusicShelf[]> {
     return cachedShelves.data;
   }
 
+  const homeDefs = CHART_CATEGORIES.filter((c) => HOME_SHELF_IDS.has(c.id));
   const shelves = await Promise.all(
-    CHART_CATEGORIES.map(async (def) => {
+    homeDefs.map(async (def) => {
       try {
         const slice = await getChartSlice(def.id, 0, 10);
         return {
