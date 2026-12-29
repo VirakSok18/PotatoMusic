@@ -22,7 +22,7 @@ function getHdArtwork(track: Track): string {
     .replace(/\/hqdefault\.jpg$/i, "/sddefault.jpg");
 }
 
-export function VinylCard({ track, queue }: VinylCardProps) {
+export function VinylCard({ track }: VinylCardProps) {
   const {
     currentTrack,
     isPlaying,
@@ -41,7 +41,7 @@ export function VinylCard({ track, queue }: VinylCardProps) {
     if (isCurrent) {
       togglePlay();
     } else {
-      playTrack(track, queue && queue.length > 0 ? queue : [track]);
+      playTrack(track, [track]);
     }
   }
 
