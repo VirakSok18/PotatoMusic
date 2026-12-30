@@ -105,11 +105,12 @@ export default function LyricsOverlayPage() {
 
   const activeLineRef = useRef<HTMLParagraphElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
-  const userScrollingRef = useRef<number>(0);
+  const [userScrolling, setUserScrolling] = useState(false);
+  const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Immediately reset scroll position to top when switching to a new song
   useEffect(() => {
-    userScrollingRef.current = 0;
+    setUserScrolling(false);
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTop = 0;
     }
@@ -129,12 +130,12 @@ export default function LyricsOverlayPage() {
   }, [syncedLines, state.currentTime]);
 
   useEffect(() => {
-    if (Date.now() - userScrollingRef.current < 2500) return;
+    if (userScrolling) return;
     activeLineRef.current?.scrollIntoView({
       behavior: "smooth",
       block: "center",
     });
-  }, [activeIdx]);
+  }, [activeIdx, userScrolling]);
 
   const allLines = useMemo(() => {
     if (syncedLines.length > 0) return syncedLines.map((l) => l.text);
@@ -185,31 +186,33 @@ export default function LyricsOverlayPage() {
           </p>
         )}
 
-        {/* Centered 3-row Scrollable Synced Lyrics with soft top/bottom fade mask */}
+        {/* Centered 3-row Scrollable Synced Lyrics (strictly 3 visible lines unless user scrolls) */}
         <div
           ref={scrollContainerRef}
           onWheel={() => {
-            userScrollingRef.current = Date.now();
-          }}
-          style={{
-            WebkitMaskImage:
-              "linear-gradient(to bottom, transparent 0%, black 6%, black 94%, transparent 100%)",
-            maskImage:
-              "linear-gradient(to bottom, transparent 0%, black 6%, black 94%, transparent 100%)",
+            setUserScrolling(true);
+            if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
+            scrollTimeoutRef.current = setTimeout(() => {
+              setUserScrolling(false);
+            }, 2500);
           }}
           className="flex-1 space-y-1 overflow-y-auto px-1 py-2 text-center [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {allLines.map((line, idx) => {
-            const isActive =
-              syncedLines.length > 0 ? idx === activeIdx : idx === 0;
+            const centerIdx = syncedLines.length > 0 ? Math.max(0, activeIdx) : 0;
+            const isActive = idx === centerIdx;
+            const isNeighbor = Math.abs(idx - centerIdx) <= 1;
+            const visibleLine = userScrolling || isNeighbor;
             return (
               <p
                 key={idx}
                 ref={isActive ? activeLineRef : null}
                 className={`whitespace-normal break-words leading-snug transition-all duration-200 drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] ${
-                  isActive
-                    ? "text-[12px] font-bold text-white"
-                    : "text-[10px] font-medium text-white/45"
+                  !visibleLine
+                    ? "opacity-0"
+                    : isActive
+                      ? "text-[12px] font-bold text-white opacity-100"
+                      : "text-[10px] font-medium text-white/45 opacity-100"
                 }`}
               >
                 {line}
