@@ -1094,6 +1094,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         setTimeout(() => notifyHud("play"), 40);
       },
       seekPercent: (pct: number) => {
+        if (pct < 0) {
+          // Negative value = exact seconds seek (used by floating lyrics click-to-seek)
+          seekTo(-pct);
+          return;
+        }
         const cur =
           indexRef.current >= 0 ? queueRef.current[indexRef.current] : null;
         const dur = duration || cur?.duration || 0;

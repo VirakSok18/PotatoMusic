@@ -40,6 +40,9 @@ export default function LyricsOverlayPage() {
   const [syncedLines, setSyncedLines] = useState<SyncedLine[]>([]);
   const [plainLines, setPlainLines] = useState<string[]>([]);
   const fetchedForRef = useRef<string>("");
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const lineRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const userScrollingUntilRef = useRef<number>(0);
 
   useEffect(() => {
     document.documentElement.style.setProperty(
@@ -59,6 +62,14 @@ export default function LyricsOverlayPage() {
       delete win.__syncLyrics;
     };
   }, []);
+
+  // Reset scroll to top immediately when switching songs
+  useEffect(() => {
+    userScrollingUntilRef.current = 0;
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
+    }
+  }, [state.videoId]);
 
   // Fetch lyrics from /api/lyrics ({ synced: LyricLine[], plain: string | null })
   useEffect(() => {
@@ -103,19 +114,6 @@ export default function LyricsOverlayPage() {
     };
   }, [state.videoId, state.title, state.artist]);
 
-  const activeLineRef = useRef<HTMLParagraphElement | null>(null);
-  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
-  const [userScrolling, setUserScrolling] = useState(false);
-  const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Immediately reset scroll position to top when switching to a new song
-  useEffect(() => {
-    setUserScrolling(false);
-    if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollTop = 0;
-    }
-  }, [state.videoId]);
-
   const activeIdx = useMemo(() => {
     if (syncedLines.length === 0) return -1;
     let idx = -1;
@@ -129,23 +127,23 @@ export default function LyricsOverlayPage() {
     return idx;
   }, [syncedLines, state.currentTime]);
 
+  // Smoothly center the active line inside the scroll container (no layout-shift twitching)
   useEffect(() => {
-    if (userScrolling) return;
-    activeLineRef.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "center",
-    });
-  }, [activeIdx, userScrolling]);
+    if (activeIdx < 0) return;
+    if (Date.now() < userScrollingUntilRef.current) return;
+    const container = scrollContainerRef.current;
+    const activeEl = lineRefs.current[activeIdx];
+    if (!container || !activeEl) return;
 
-  const allLines = useMemo(() => {
-    if (syncedLines.length > 0) return syncedLines.map((l) => l.text);
-    if (plainLines.length > 0) return plainLines;
-    return [
-      state.title
-        ? `${state.title} · ${state.artist}`
-        : "Play a song for lyrics",
-    ];
-  }, [syncedLines, plainLines, state.title, state.artist]);
+    const targetTop =
+      activeEl.offsetTop -
+      container.clientHeight / 2 +
+      activeEl.clientHeight / 2;
+    container.scrollTo({
+      top: Math.max(0, targetTop),
+      behavior: "smooth",
+    });
+  }, [activeIdx]);
 
   const handleDragStart = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest("button")) return;
@@ -180,45 +178,67 @@ export default function LyricsOverlayPage() {
 
         {/* Song title & artist header */}
         {state.title && (
-          <p className="mb-1.5 shrink-0 truncate px-5 pt-0.5 text-[10px] font-semibold tracking-wide text-[#38bdf8]/90 drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
+          <p className="mb-1 shrink-0 truncate px-5 pt-0.5 text-[10px] font-semibold tracking-wide text-[#38bdf8]/90 drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
             {state.title}
             {state.artist ? ` · ${state.artist}` : ""}
           </p>
         )}
 
-        {/* Centered 3-row Scrollable Synced Lyrics (strictly 3 visible lines unless user scrolls) */}
+        {/* Butter-smooth VinylPlayer-style centered scrollable lyrics (click any line to seek) */}
         <div
           ref={scrollContainerRef}
           onWheel={() => {
-            setUserScrolling(true);
-            if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
-            scrollTimeoutRef.current = setTimeout(() => {
-              setUserScrolling(false);
-            }, 2500);
+            userScrollingUntilRef.current = Date.now() + 2500;
           }}
-          className="flex-1 space-y-1 overflow-y-auto px-1 py-2 text-center [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          style={{
+            WebkitMaskImage:
+              "linear-gradient(to bottom, transparent 0%, black 22%, black 78%, transparent 100%)",
+            maskImage:
+              "linear-gradient(to bottom, transparent 0%, black 22%, black 78%, transparent 100%)",
+          }}
+          className="relative flex-1 space-y-1.5 overflow-y-auto px-1 py-6 text-center [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-          {allLines.map((line, idx) => {
-            const centerIdx = syncedLines.length > 0 ? Math.max(0, activeIdx) : 0;
-            const isActive = idx === centerIdx;
-            const isNeighbor = Math.abs(idx - centerIdx) <= 1;
-            const visibleLine = userScrolling || isNeighbor;
-            return (
+          {syncedLines.length > 0 ? (
+            syncedLines.map((line, idx) => {
+              const isActive = idx === activeIdx;
+              return (
+                <button
+                  key={`${line.time}-${idx}`}
+                  ref={(el) => {
+                    lineRefs.current[idx] = el;
+                  }}
+                  type="button"
+                  onClick={() => {
+                    userScrollingUntilRef.current = 0;
+                    invokeTauri("hud_action", {
+                      action: "seek",
+                      value: -line.time,
+                    });
+                  }}
+                  className={`block w-full cursor-pointer whitespace-normal break-words text-center text-[11.5px] leading-snug transition-all duration-300 drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] ${
+                    isActive
+                      ? "scale-[1.04] font-bold text-white"
+                      : "font-medium text-white/40 hover:text-white/80"
+                  }`}
+                >
+                  {line.text}
+                </button>
+              );
+            })
+          ) : plainLines.length > 0 ? (
+            plainLines.map((line, idx) => (
               <p
                 key={idx}
-                ref={isActive ? activeLineRef : null}
-                className={`whitespace-normal break-words leading-snug transition-all duration-200 drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] ${
-                  !visibleLine
-                    ? "opacity-0"
-                    : isActive
-                      ? "text-[12px] font-bold text-white opacity-100"
-                      : "text-[10px] font-medium text-white/45 opacity-100"
-                }`}
+                className="whitespace-normal break-words text-[11.5px] font-medium leading-snug text-white/70 drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]"
               >
                 {line}
               </p>
-            );
-          })}
+            ))
+          ) : (
+            <p className="text-[11px] font-medium text-white/45">
+              {state.title ? "No lyrics available" : "Play a song for lyrics"}
+            </p>
+          )}
         </div>
       </div>
     </div>
