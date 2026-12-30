@@ -193,9 +193,9 @@ export default function LyricsOverlayPage() {
           }}
           style={{
             WebkitMaskImage:
-              "linear-gradient(to bottom, transparent 0%, black 16%, black 84%, transparent 100%)",
+              "linear-gradient(to bottom, transparent 0%, black 6%, black 94%, transparent 100%)",
             maskImage:
-              "linear-gradient(to bottom, transparent 0%, black 16%, black 84%, transparent 100%)",
+              "linear-gradient(to bottom, transparent 0%, black 6%, black 94%, transparent 100%)",
           }}
           className="flex-1 space-y-1 overflow-y-auto px-1 py-2 text-center [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
