@@ -12,7 +12,11 @@ import { VinylPlayer } from "@/components/VinylPlayer";
 export function AppChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
-  if (pathname === "/hud") {
+  if (
+    pathname === "/hud" ||
+    pathname === "/spotlight" ||
+    pathname === "/lyrics-overlay"
+  ) {
     return <>{children}</>;
   }
 

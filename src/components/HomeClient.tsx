@@ -77,6 +77,18 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
     {}
   );
   const quickBoxRef = useRef<HTMLDivElement | null>(null);
+  const quickInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const onFocusSearch = () => {
+      setQuickOpen(true);
+      quickInputRef.current?.focus();
+      quickInputRef.current?.select();
+    };
+    window.addEventListener("potato-focus-search", onFocusSearch);
+    return () =>
+      window.removeEventListener("potato-focus-search", onFocusSearch);
+  }, []);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -1030,6 +1042,7 @@ export function HomeClient({ initialShelves }: HomeClientProps) {
                 >
                   <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/45" />
                   <input
+                    ref={quickInputRef}
                     type="text"
                     value={quickQuery}
                     onFocus={() => setQuickOpen(true)}

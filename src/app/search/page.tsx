@@ -43,6 +43,13 @@ function SearchContent() {
 
   useEffect(() => {
     inputRef.current?.focus();
+    const onFocusSearch = () => {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    };
+    window.addEventListener("potato-focus-search", onFocusSearch);
+    return () =>
+      window.removeEventListener("potato-focus-search", onFocusSearch);
   }, []);
 
   useEffect(() => {

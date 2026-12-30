@@ -1053,6 +1053,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         cycleRepeat: () => void;
         seekPercent: (pct: number) => void;
         peekHud: () => void;
+        playTrackJson: (json: string) => void;
+        focusSearch: () => void;
       };
     };
     win.__potatoControls = {
@@ -1102,11 +1104,61 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       peekHud: () => {
         notifyHud("play");
       },
+      playTrackJson: (json: string) => {
+        try {
+          const track = JSON.parse(json) as Track;
+          if (track?.videoId) {
+            playTrack(track, [track]);
+            setTimeout(() => notifyHud("track", { isPlaying: true }), 120);
+          }
+        } catch {
+          // ignore
+        }
+      },
+      focusSearch: () => {
+        window.dispatchEvent(new CustomEvent("potato-focus-search"));
+      },
     };
     return () => {
       delete win.__potatoControls;
     };
-  }, [togglePlay, nextTrack, prevTrack, setVolume, toggleLike, cycleRepeat, seekTo, duration, likedTracks]);
+  }, [togglePlay, nextTrack, prevTrack, setVolume, toggleLike, cycleRepeat, seekTo, playTrack, duration, likedTracks]);
+
+  // Sync current song & playback time to the Desktop Floating Lyrics overlay (if open)
+  useEffect(() => {
+    const tauriInvoke = (
+      window as unknown as {
+        __TAURI__?: {
+          core?: {
+            invoke?: (
+              cmd: string,
+              args?: Record<string, unknown>
+            ) => Promise<unknown>;
+          };
+        };
+      }
+    ).__TAURI__?.core?.invoke;
+    if (!tauriInvoke || !currentTrack) return;
+
+    const pushSync = () => {
+      const t =
+        playerReadyRef.current && playerRef.current
+          ? playerRef.current.getCurrentTime() || 0
+          : 0;
+      tauriInvoke("sync_lyrics_overlay", {
+        videoId: currentTrack.videoId,
+        title: currentTrack.title,
+        artist: currentTrack.artist,
+        currentTime: t,
+        isPlaying: isPlayingRef.current,
+      }).catch(() => {});
+    };
+
+    pushSync();
+    if (!isPlaying) return;
+    const id = setInterval(pushSync, 350);
+    return () => clearInterval(id);
+  }, [currentTrack, isPlaying]);
 
   useEffect(() => {
     const tauriInvoke = (
