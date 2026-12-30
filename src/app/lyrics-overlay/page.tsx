@@ -16,19 +16,6 @@ interface LyricsSyncPayload {
   isPlaying: boolean;
 }
 
-function parseLrc(lrc: string): SyncedLine[] {
-  const lines: SyncedLine[] = [];
-  for (const raw of lrc.split("\n")) {
-    const match = raw.match(/\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)/);
-    if (!match) continue;
-    const mins = Number.parseInt(match[1], 10);
-    const secs = Number.parseFloat(match[2]);
-    const text = match[3].trim();
-    if (text) lines.push({ time: mins * 60 + secs, text });
-  }
-  return lines.sort((a, b) => a.time - b.time);
-}
-
 function invokeTauri(cmd: string, args?: Record<string, unknown>) {
   const fn = (
     window as unknown as {
@@ -73,7 +60,7 @@ export default function LyricsOverlayPage() {
     };
   }, []);
 
-  // Fetch lyrics whenever the song changes
+  // Fetch lyrics from /api/lyrics ({ synced: LyricLine[], plain: string | null })
   useEffect(() => {
     if (!state.videoId || !state.title) return;
     if (fetchedForRef.current === state.videoId) return;
@@ -86,15 +73,15 @@ export default function LyricsOverlayPage() {
     });
     fetch(`/api/lyrics?${params.toString()}`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: { syncedLyrics?: string; plainLyrics?: string } | null) => {
+      .then((data: { synced?: SyncedLine[]; plain?: string | null } | null) => {
         if (cancelled || !data) return;
-        if (data.syncedLyrics) {
-          setSyncedLines(parseLrc(data.syncedLyrics));
+        if (Array.isArray(data.synced) && data.synced.length > 0) {
+          setSyncedLines(data.synced);
           setPlainLines([]);
-        } else if (data.plainLyrics) {
+        } else if (data.plain) {
           setSyncedLines([]);
           setPlainLines(
-            data.plainLyrics
+            data.plain
               .split("\n")
               .map((l) => l.trim())
               .filter(Boolean)
@@ -132,11 +119,13 @@ export default function LyricsOverlayPage() {
   const currentLine =
     activeIdx >= 0
       ? syncedLines[activeIdx]?.text
-      : plainLines[0] || (state.title ? `${state.title} · ${state.artist}` : "Play a song for lyrics");
+      : syncedLines[0]?.text ||
+        plainLines[0] ||
+        (state.title ? `${state.title} · ${state.artist}` : "Play a song for lyrics");
   const nextLine =
     activeIdx >= 0
       ? syncedLines[activeIdx + 1]?.text || ""
-      : plainLines[1] || "";
+      : syncedLines[1]?.text || plainLines[1] || "";
 
   const handleDragStart = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest("button")) return;
@@ -153,31 +142,28 @@ export default function LyricsOverlayPage() {
   return (
     <div
       onMouseDown={handleDragStart}
-      className="group flex h-screen w-screen cursor-move flex-col items-end justify-center bg-transparent px-3 py-2 select-none"
+      className="group flex h-screen w-screen cursor-move flex-col items-end justify-start bg-transparent p-1 select-none"
     >
-      <div className="relative w-full rounded-2xl border border-transparent px-3.5 py-2.5 text-right transition-all duration-200 group-hover:border-white/15 group-hover:bg-[#0c0c10]/85">
-        {/* Subtle drag + close bar on hover */}
-        <div className="mb-1 flex items-center justify-between opacity-0 transition-opacity duration-150 group-hover:opacity-100">
-          <div className="flex items-center gap-1 text-[10px] font-medium text-white/45">
-            <GripHorizontal className="h-3.5 w-3.5" />
-            <span>Drag</span>
-          </div>
+      <div className="relative w-full rounded-xl border border-transparent px-2.5 py-1.5 text-right transition-all duration-150 group-hover:border-white/15 group-hover:bg-[#0c0c10]/85">
+        {/* Compact hover controls (tiny grip + close) */}
+        <div className="mb-0.5 flex items-center justify-between opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+          <GripHorizontal className="h-3 w-3 text-white/40" />
           <button
             type="button"
             onClick={() => invokeTauri("toggle_lyrics_overlay")}
             aria-label="Hide floating lyrics"
-            className="flex h-5 w-5 items-center justify-center rounded-full text-white/50 hover:bg-white/15 hover:text-white"
+            className="flex h-4 w-4 items-center justify-center rounded-full text-white/50 hover:bg-white/15 hover:text-white"
           >
-            <X className="h-3 w-3" />
+            <X className="h-2.5 w-2.5" />
           </button>
         </div>
 
-        {/* Floating Synced Lyric Text */}
-        <p className="line-clamp-2 text-[15px] font-bold leading-snug text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)]">
+        {/* Compact Floating Synced Lyric Text */}
+        <p className="line-clamp-2 text-[13px] font-bold leading-snug text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)]">
           {currentLine}
         </p>
         {nextLine && (
-          <p className="mt-1 truncate text-[12px] font-medium text-white/55 drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
+          <p className="mt-0.5 truncate text-[11px] font-medium text-white/55 drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
             {nextLine}
           </p>
         )}
