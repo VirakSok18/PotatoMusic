@@ -104,7 +104,16 @@ export default function LyricsOverlayPage() {
   }, [state.videoId, state.title, state.artist]);
 
   const activeLineRef = useRef<HTMLParagraphElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const userScrollingRef = useRef<number>(0);
+
+  // Immediately reset scroll position to top when switching to a new song
+  useEffect(() => {
+    userScrollingRef.current = 0;
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
+    }
+  }, [state.videoId]);
 
   const activeIdx = useMemo(() => {
     if (syncedLines.length === 0) return -1;
@@ -168,12 +177,21 @@ export default function LyricsOverlayPage() {
           </button>
         </div>
 
-        {/* Centered 3-row Scrollable Synced Lyrics */}
+        {/* Song title & artist header */}
+        {state.title && (
+          <p className="shrink-0 truncate px-5 pt-0.5 text-[10px] font-semibold tracking-wide text-[#38bdf8]/90 drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
+            {state.title}
+            {state.artist ? ` · ${state.artist}` : ""}
+          </p>
+        )}
+
+        {/* Centered 3-row Scrollable Synced Lyrics (wraps long lines cleanly) */}
         <div
+          ref={scrollContainerRef}
           onWheel={() => {
             userScrollingRef.current = Date.now();
           }}
-          className="flex-1 space-y-1 overflow-y-auto py-2.5 text-center [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex-1 space-y-1 overflow-y-auto px-1 py-1.5 text-center [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {allLines.map((line, idx) => {
             const isActive =
@@ -182,10 +200,10 @@ export default function LyricsOverlayPage() {
               <p
                 key={idx}
                 ref={isActive ? activeLineRef : null}
-                className={`truncate transition-all duration-200 drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] ${
+                className={`whitespace-normal break-words leading-tight transition-all duration-200 drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] ${
                   isActive
-                    ? "text-[13px] font-bold text-white"
-                    : "text-[11px] font-medium text-white/45"
+                    ? "text-[12.5px] font-bold text-white"
+                    : "text-[10.5px] font-medium text-white/45"
                 }`}
               >
                 {line}
