@@ -103,6 +103,9 @@ export default function LyricsOverlayPage() {
     };
   }, [state.videoId, state.title, state.artist]);
 
+  const activeLineRef = useRef<HTMLParagraphElement | null>(null);
+  const userScrollingRef = useRef<number>(0);
+
   const activeIdx = useMemo(() => {
     if (syncedLines.length === 0) return -1;
     let idx = -1;
@@ -116,16 +119,23 @@ export default function LyricsOverlayPage() {
     return idx;
   }, [syncedLines, state.currentTime]);
 
-  const currentLine =
-    activeIdx >= 0
-      ? syncedLines[activeIdx]?.text
-      : syncedLines[0]?.text ||
-        plainLines[0] ||
-        (state.title ? `${state.title} · ${state.artist}` : "Play a song for lyrics");
-  const nextLine =
-    activeIdx >= 0
-      ? syncedLines[activeIdx + 1]?.text || ""
-      : syncedLines[1]?.text || plainLines[1] || "";
+  useEffect(() => {
+    if (Date.now() - userScrollingRef.current < 2500) return;
+    activeLineRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+  }, [activeIdx]);
+
+  const allLines = useMemo(() => {
+    if (syncedLines.length > 0) return syncedLines.map((l) => l.text);
+    if (plainLines.length > 0) return plainLines;
+    return [
+      state.title
+        ? `${state.title} · ${state.artist}`
+        : "Play a song for lyrics",
+    ];
+  }, [syncedLines, plainLines, state.title, state.artist]);
 
   const handleDragStart = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest("button")) return;
@@ -142,31 +152,47 @@ export default function LyricsOverlayPage() {
   return (
     <div
       onMouseDown={handleDragStart}
-      className="group flex h-screen w-screen cursor-move flex-col items-end justify-start bg-transparent p-1 select-none"
+      className="group flex h-screen w-screen cursor-move flex-col items-center justify-center bg-transparent p-1 select-none"
     >
-      <div className="relative w-full rounded-xl border border-transparent px-2.5 py-1.5 text-right transition-all duration-150 group-hover:border-white/15 group-hover:bg-[#0c0c10]/85">
+      <div className="relative flex h-full w-full flex-col overflow-hidden rounded-xl border border-transparent px-2.5 py-1 text-center transition-all duration-150 group-hover:border-white/15 group-hover:bg-[#0c0c10]/85">
         {/* Compact hover controls (tiny grip + close) */}
-        <div className="mb-0.5 flex items-center justify-between opacity-0 transition-opacity duration-150 group-hover:opacity-100">
-          <GripHorizontal className="h-3 w-3 text-white/40" />
+        <div className="pointer-events-none absolute inset-x-2 top-1 z-10 flex items-center justify-between opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100">
+          <GripHorizontal className="h-3 w-3 text-white/45" />
           <button
             type="button"
             onClick={() => invokeTauri("toggle_lyrics_overlay")}
             aria-label="Hide floating lyrics"
-            className="flex h-4 w-4 items-center justify-center rounded-full text-white/50 hover:bg-white/15 hover:text-white"
+            className="flex h-4 w-4 items-center justify-center rounded-full text-white/55 hover:bg-white/15 hover:text-white"
           >
             <X className="h-2.5 w-2.5" />
           </button>
         </div>
 
-        {/* Compact Floating Synced Lyric Text */}
-        <p className="line-clamp-2 text-[13px] font-bold leading-snug text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)]">
-          {currentLine}
-        </p>
-        {nextLine && (
-          <p className="mt-0.5 truncate text-[11px] font-medium text-white/55 drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
-            {nextLine}
-          </p>
-        )}
+        {/* Centered 3-row Scrollable Synced Lyrics */}
+        <div
+          onWheel={() => {
+            userScrollingRef.current = Date.now();
+          }}
+          className="flex-1 space-y-1 overflow-y-auto py-2.5 text-center [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {allLines.map((line, idx) => {
+            const isActive =
+              syncedLines.length > 0 ? idx === activeIdx : idx === 0;
+            return (
+              <p
+                key={idx}
+                ref={isActive ? activeLineRef : null}
+                className={`truncate transition-all duration-200 drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] ${
+                  isActive
+                    ? "text-[13px] font-bold text-white"
+                    : "text-[11px] font-medium text-white/45"
+                }`}
+              >
+                {line}
+              </p>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
